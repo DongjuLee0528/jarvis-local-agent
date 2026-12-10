@@ -1,0 +1,36 @@
+# macOS and IDE
+.DS_Store
+/.idea/
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+/build/
+/dist/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+/config/*.local.*
+
+# Models and local runtime
+/models/
+/runtime/
+*.gguf
+*.safetensors
+
+# Local data and restricted skills
+/workspace/
+/storage/
+/logs/
+/.agent-notes/
+/skills/private/
+/skills/quarantine/
