@@ -2,7 +2,8 @@ import unittest
 import json
 import tempfile
 from pathlib import Path
-from jarvis import output_limits, run
+from unittest.mock import patch
+from jarvis import output_limits, run, selected_skill
 from jarvis_files import execute_tool
 
 
@@ -43,6 +44,26 @@ class JarvisTest(unittest.TestCase):
     def test_budget_selection(self):
         self.assertEqual(output_limits("파이썬 함수를 작성해 줘"), (4096, 6144))
         self.assertEqual(output_limits("안녕하세요"), (2048, 4096))
+
+    def test_skill_selection_and_fail_closed(self):
+        self.assertEqual(selected_skill("포니테일 쓰지 말고 코드 작성해 줘"), "ponytail")
+        self.assertEqual(selected_skill("작업 폴더 목록 확인"), "none")
+        with patch("jarvis.PONYTAIL_PATH", Path("/missing/ponytail/SKILL.md")):
+            with self.assertRaisesRegex(RuntimeError, "Ponytail skill unavailable"):
+                run("함수를 고쳐 줘", lambda *_: self.fail("Model must not be called"))
+            with self.assertRaisesRegex(RuntimeError, "Ponytail skill unavailable"):
+                run("안녕하세요", lambda *_: self.fail("Model must not be called"))
+        with tempfile.TemporaryDirectory() as root:
+            skill = Path(root) / "SKILL.md"
+            skill.write_text("tampered", encoding="utf-8")
+            skill.with_name("LICENSE").write_text("MIT", encoding="utf-8")
+            with patch("jarvis.PONYTAIL_PATH", skill), self.assertRaisesRegex(RuntimeError, "verification failed"):
+                run("코드 리뷰", lambda *_: self.fail("Model must not be called"))
+        def send(_, body):
+            self.assertIn("# Ponytail", body["messages"][0]["content"])
+            self.assertIn("even if this preliminary route says none", body["messages"][0]["content"])
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "완료"}}]}
+        self.assertEqual(run("이거 해 줘", send), "완료")
 
     def test_retries_only_incomplete_output(self):
         limits = []

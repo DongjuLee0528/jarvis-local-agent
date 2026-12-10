@@ -26,7 +26,7 @@ JARVIS source code is licensed under the [MIT License](LICENSE). Third-party mod
 
 ## Skill migration status
 
-The existing skills are preserved in Git-ignored `skills/quarantine/` for review. Ponytail is included under `skills/third_party/ponytail/` with its MIT license and attribution. JARVIS must use Ponytail for every code task; runtime enforcement will be connected when the Agent Core skill router is implemented. No other imported skill is active yet.
+The existing skills are preserved in Git-ignored `skills/quarantine/` for review. Ponytail is included under `skills/third_party/ponytail/` with its MIT license and attribution. The host verifies Ponytail before every request and keeps it available for code tasks, including requests whose wording is ambiguous. A missing or changed skill stops the request. No other imported skill is active yet.
 
 ## Shared coding rules and harness
 
@@ -51,6 +51,8 @@ python3.12 jarvis.py '대한민국의 수도를 한국어 한 문장으로 알�
 python3.12 jarvis.py '작업 폴더의 파일 목록을 확인해 주세요.'
 ```
 
-The CLI loads the original `AGENTS.md` rules and Ponytail skill text, and instructs the model to apply Ponytail to code tasks. It chooses an initial output limit of 2048 tokens for ordinary requests or 4096 for requests with clear code terms. If the model reaches that limit, it retries once with 4096 or 6144 tokens. It reports empty, truncated, malformed, or think-tagged answers as failures. The 16K server context accommodates the shared rules, skill text, and response. The user does not need to choose token limits.
+The CLI loads the original `AGENTS.md` rules and keeps the approved Ponytail skill in context for every request. The host checks its SHA-256 and license before sending the request; the model must apply Ponytail to code tasks and ignore it for non-code tasks. A preliminary keyword route chooses an initial output limit of 2048 tokens for ordinary requests or 4096 for obvious code-related requests. If the model reaches that limit, it retries once with 4096 or 6144 tokens. It reports empty, truncated, malformed, or think-tagged answers as failures. The 16K server context accommodates the shared rules, skill text, and response. The user does not need to choose token limits.
+
+The host guarantees that the approved skill text is present; it cannot prove that the model followed every instruction. Keeping the full rules and skill in context also adds roughly 30 seconds of prompt processing on this machine when the server cannot reuse its cache.
 
 The model can use `list_files` and `read_file` only inside Git-ignored `workspace/`. Put files there before asking JARVIS to inspect them. The host rejects absolute paths, parent traversal, hidden names, common secret file names (`id_*`, `*.env`, `*.pem`, `*.key`), and symlinks. It lists at most 100 entries and reads UTF-8 regular files up to 16 KiB. Each request allows at most four read-only tool calls. There are no model-accessible write, shell, or network tools yet. Larger computer tasks still require more Agent Core work.

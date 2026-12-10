@@ -6,4 +6,4 @@
 - Local source: ai-agent-config commit 792e252a4971f63aaa1a73bb121235434ba0c653, skills/ponytail/skills/ponytail/SKILL.md
 - License: MIT; see LICENSE in this directory.
 - Provenance: ai-agent-config contains a locally modified vendored Ponytail copy. This SKILL.md is copied unchanged from that local source.
-- Runtime status: source available; Agent Core skill loading is not implemented yet.
+- Runtime status: the JARVIS host verifies this copy's SHA-256 and license before every request; code tasks must apply it.
