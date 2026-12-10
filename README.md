@@ -8,7 +8,7 @@ JARVIS is a local AI agent project designed to understand natural-language reque
 - Automatically select approved skills, read files in the authorized workspace, and report results in Korean.
 - Treat the existing `~/ai-agent-config` directory as read-only. Copy any required files into JARVIS before adapting them.
 
-The local model has passed server and tool-call smoke checks. A minimal chat CLI is available; tool execution and the full Agent Core are not implemented yet.
+The local model has passed server and tool-call smoke checks. The CLI can now list and read files in its approved workspace. The full Agent Core is still in progress.
 
 ## Development setup
 
@@ -48,8 +48,9 @@ In a second terminal, send a natural-language request:
 ```sh
 cd /Users/dongjulee/JARVIS
 python3.12 jarvis.py '대한민국의 수도를 한국어 한 문장으로 알려 주세요.'
+python3.12 jarvis.py '작업 폴더의 파일 목록을 확인해 주세요.'
 ```
 
 The CLI loads the original `AGENTS.md` rules and Ponytail skill text, and instructs the model to apply Ponytail to code tasks. It chooses an initial output limit of 2048 tokens for ordinary requests or 4096 for requests with clear code terms. If the model reaches that limit, it retries once with 4096 or 6144 tokens. It reports empty, truncated, malformed, or think-tagged answers as failures. The 16K server context accommodates the shared rules, skill text, and response. The user does not need to choose token limits.
 
-This CLI has no file, shell, or network tools for the model. It can answer questions and suggest code, but it cannot perform computer tasks or split and execute long work yet. That requires the Agent Core tool loop and host policy checks.
+The model can use `list_files` and `read_file` only inside Git-ignored `workspace/`. Put files there before asking JARVIS to inspect them. The host rejects absolute paths, parent traversal, hidden names, common secret file names (`id_*`, `*.env`, `*.pem`, `*.key`), and symlinks. It lists at most 100 entries and reads UTF-8 regular files up to 16 KiB. Each request allows at most four read-only tool calls. There are no model-accessible write, shell, or network tools yet. Larger computer tasks still require more Agent Core work.

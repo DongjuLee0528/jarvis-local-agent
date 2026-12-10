@@ -1,8 +1,45 @@
 import unittest
+import json
+import tempfile
+from pathlib import Path
 from jarvis import output_limits, run
+from jarvis_files import execute_tool
 
 
 class JarvisTest(unittest.TestCase):
+    def test_read_only_workspace_boundary(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            (workspace / "note.txt").write_text("실제 내용", encoding="utf-8")
+            (workspace / ".env").write_text("secret", encoding="utf-8")
+            (workspace / "private.pem").write_text("secret", encoding="utf-8")
+            (workspace / "large.txt").write_text("x" * 16385, encoding="utf-8")
+            (workspace / "outside").symlink_to(Path(root))
+            listing = json.loads(execute_tool(workspace, {"type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}))
+            self.assertEqual(listing, [{"name": "large.txt", "type": "file"}, {"name": "note.txt", "type": "file"}])
+            self.assertEqual(execute_tool(workspace, {"type": "function", "function": {"name": "read_file", "arguments": '{"path":"note.txt"}'}}), "실제 내용")
+            for path in ("../outside", "/etc/passwd", ".env", "private.pem", "large.txt", "outside/note.txt"):
+                with self.subTest(path=path), self.assertRaises((ValueError, OSError)):
+                    execute_tool(workspace, {"type": "function", "function": {"name": "read_file", "arguments": json.dumps({"path": path})}})
+            with self.assertRaises(ValueError):
+                execute_tool(workspace, {"type": "function", "function": {"name": "read_file", "arguments": '{"path":"note.txt","extra":1}'}})
+            with self.assertRaises(ValueError):
+                execute_tool(workspace, {"type": "function", "function": {"name": "delete_file", "arguments": '{"path":"note.txt"}'}})
+
+    def test_tool_result_reaches_model(self):
+        calls = []
+        def send(_, body):
+            calls.append(body)
+            if len(calls) == 1:
+                return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                    {"id": "one", "type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}
+                ]}}]}
+            self.assertEqual(body["messages"][-1]["role"], "tool")
+            self.assertIsInstance(json.loads(body["messages"][-1]["content"]), list)
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "비어 있습니다."}}]}
+        self.assertEqual(run("작업 폴더 목록 확인", send), "비어 있습니다.")
+
     def test_budget_selection(self):
         self.assertEqual(output_limits("파이썬 함수를 작성해 줘"), (4096, 6144))
         self.assertEqual(output_limits("안녕하세요"), (2048, 4096))
