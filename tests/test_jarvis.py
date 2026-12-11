@@ -1,10 +1,12 @@
 import unittest
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
 from jarvis_files import execute_edit_tool, execute_tool
+from jarvis_graphify import execute_graphify_query, graph_available
 
 
 class JarvisTest(unittest.TestCase):
@@ -266,6 +268,56 @@ class JarvisTest(unittest.TestCase):
             self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
             or {"choices": [{"finish_reason": "stop", "message": {"content": "확인했습니다."}}]}
         )), "확인했습니다.")
+
+    def test_graphify_routes_only_existing_analysis_data(self):
+        request = "작업 폴더의 기존 Graphify 그래프로 의존성을 분석해 줘"
+        self.assertEqual(selected_review_skill(request), "graphify")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("Graphify 그래프를 새로 만들어 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            self.assertIn("그래프", run(request, lambda *_: self.fail("No graph must skip the model")))
+            graph = base / "workspace/graphify-out/graph.json"
+            graph.parent.mkdir()
+            graph.write_text('{"nodes":[],"links":[]}', encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Graphify", body["messages"][0]["content"])
+                self.assertEqual([item["function"]["name"] for item in body["tools"]], ["list_files", "read_file", "graphify_query"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "graph", "type": "function", "function": {"name": "graphify_query", "arguments": '{"question":"dependencies"}'}}
+                    ]}}]}
+                self.assertIn("graphify-out/graph.json", body["messages"][-1]["content"])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "그래프 결과를 확인했습니다."}}]}
+            with patch("jarvis.execute_graphify_query", return_value='{"graph":"graphify-out/graph.json","result":"found"}'):
+                self.assertEqual(run(request, send), "그래프 결과를 확인했습니다.")
+
+    def test_graphify_query_uses_temporary_copy(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root)
+            graph = workspace / "graphify-out/graph.json"
+            graph.parent.mkdir()
+            graph.write_text('{"nodes":[],"links":[]}', encoding="utf-8")
+            original = graph.read_bytes()
+            call = {"type": "function", "function": {"name": "graphify_query", "arguments": '{"question":"dependencies"}'}}
+            copied = []
+            def fake_run(argv, **kwargs):
+                copied.append(Path(argv[4]))
+                self.assertEqual(copied[-1].read_bytes(), original)
+                self.assertEqual(kwargs["env"]["GRAPHIFY_QUERY_LOG_DISABLE"], "1")
+                self.assertEqual(kwargs["cwd"], str(copied[-1].parent))
+                return subprocess.CompletedProcess(argv, 0, "alpha -> beta", "")
+            with patch("jarvis_graphify.shutil.which", return_value="/bin/graphify"), patch("jarvis_graphify.subprocess.run", side_effect=fake_run):
+                result = json.loads(execute_graphify_query(workspace, call))
+            self.assertEqual(result["result"], "alpha -> beta")
+            self.assertEqual(graph.read_bytes(), original)
+            self.assertFalse(copied[0].exists())
+            graph.unlink()
+            graph.symlink_to(workspace / "outside.json")
+            self.assertFalse(graph_available(workspace))
 
 
 if __name__ == "__main__":
