@@ -26,7 +26,7 @@ JARVIS source code is licensed under the [MIT License](LICENSE). Third-party mod
 
 ## Skill migration status
 
-The existing skills are preserved in Git-ignored `skills/quarantine/` for review. Ponytail is included under `skills/third_party/ponytail/` with its MIT license and attribution. The host verifies Ponytail before every request and keeps it available for code tasks, including requests whose wording is ambiguous. The approved analysis skills are `api-contract-review`, `software-debugging`, and `graphify`, copied unchanged under `skills/approved/` and kept under the source's Personal and Research Use License. Graphify activates for explicit Graphify analysis requests and can query only an existing graph in the approved workspace. The other two activate only for matching review or diagnosis requests. All other imported skills remain inactive.
+The existing skills are preserved in Git-ignored `skills/quarantine/` for review. Ponytail v5.3.3 is included under `skills/third_party/ponytail/` with its MIT license and attribution. Its five auxiliary skills are copied there as unregistered references. Current official Frontend Design and Claudex Loop skill copies are under `skills/third_party/` with their licenses and provenance; they are also unregistered references. The host verifies the core Ponytail skill before every request and keeps it available for code tasks, including requests whose wording is ambiguous. The approved analysis skills are `api-contract-review`, `software-debugging`, and `graphify`, copied unchanged under `skills/approved/` and kept under the source's Personal and Research Use License. Graphify activates for explicit Graphify analysis requests and can query only an existing graph in the approved workspace. The other two activate only for matching review or diagnosis requests. All other imported skills remain inactive.
 
 An HWP/HWPX document skill draft is in `skills/proposed/hwp-hwpx-documents/`. A restricted HWPX text replacement helper is in `jarvis_hwpx.py`, but it is not exposed to the model and the skill remains inactive pending tests and a representative document check. The user installed the first candidate, `jakal-hwpx==1.0`, in Git-ignored `.venv/`. The original author, repository, MIT license, and distribution notices are recorded in the skill's `SOURCE.md` and `THIRD_PARTY_NOTICES.md`; the license texts are under `licenses/`. HWPX editing is the first validation target, and binary HWP requires separate real-file checks.
 
@@ -39,7 +39,7 @@ An HWP/HWPX document skill draft is in `skills/proposed/hwp-hwpx-documents/`. A 
 Start the existing local server in one terminal:
 
 ```sh
-cd /Users/dongjulee/JARVIS
+cd ~/JARVIS
 runtime/llama.cpp/build/bin/llama-server \
   -m models/Qwen3.6-27B-UD-Q8_K_XL.gguf \
   --host 127.0.0.1 --port 8080 -c 16384 -ngl 99 --no-context-shift
@@ -48,7 +48,7 @@ runtime/llama.cpp/build/bin/llama-server \
 In a second terminal, send a natural-language request:
 
 ```sh
-cd /Users/dongjulee/JARVIS
+cd ~/JARVIS
 python3.12 jarvis.py '대한민국의 수도를 한국어 한 문장으로 알려 주세요.'
 python3.12 jarvis.py '작업 폴더의 파일 목록을 확인해 주세요.'
 python3.12 jarvis.py '작업 폴더의 API 계약과 클라이언트 응답 형식을 검토해 주세요.'
@@ -67,4 +67,4 @@ The model can use `list_files` and `read_file` only inside Git-ignored `workspac
 
 For a workspace question, JARVIS can list directories, read relevant files, and answer in one request. The host keeps earlier tool results when it retries a truncated model response, limits combined tool results to 16 KiB, and reports which read-only step failed. If the model answers a clear workspace request without inspecting files, the host rejects the unverified answer. The model is instructed to name the paths used; the host does not validate every claim in the final prose.
 
-Graphify requires an existing `workspace/graphify-out/graph.json` no larger than 20 MiB. JARVIS does not install Graphify, build or refresh graphs, or install hooks. When a graph is present, the host runs the installed Graphify CLI against a temporary copy with query logging disabled, then removes the copy. It never passes an arbitrary shell command or graph path from the model. Put only graphs of source material you authorize JARVIS to inspect in the workspace. Graph freshness is reported as unverified, and any important claim should be checked against readable source files. The integration was reviewed with the installed Graphify 0.9.69 CLI; upgrading the CLI is not required for these queries.
+Graphify requires an existing `workspace/graphify-out/graph.json` no larger than 20 MiB. JARVIS does not install Graphify, build or refresh graphs, or install hooks. When a graph is present, the host runs the installed Graphify CLI against a temporary copy with query logging disabled, then removes the copy. It never passes an arbitrary shell command or graph path from the model. Put only graphs of source material you authorize JARVIS to inspect in the workspace. Graph freshness is reported as unverified, and any important claim should be checked against readable source files. The integration was reviewed with the installed Graphify 0.9.129 CLI.

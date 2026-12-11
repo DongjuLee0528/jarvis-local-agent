@@ -10,7 +10,7 @@ from jarvis_graphify import GRAPHIFY_TOOL, execute_graphify_query, graph_availab
 
 ROOT = Path(__file__).resolve().parent
 PONYTAIL_PATH = ROOT / "skills/third_party/ponytail/SKILL.md"
-PONYTAIL_SHA256 = "1316a2f3f95741d2300b116fe0c2d81ce4a9568656ed0a62643f54aaf09957f2"
+PONYTAIL_SHA256 = "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
 API_REVIEW_PATH = ROOT / "skills/approved/api-contract-review/SKILL.md"
 API_REVIEW_SHA256 = "04e5884253634e748cd483167113e56f191ab5a243a3b8d3e21e861617516c41"
 API_REVIEW_LICENSE = ROOT / "licenses/ai-agent-config-LICENSE"
@@ -114,6 +114,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         f"Approved analysis skill: {review_skill}. "
         "Ponytail is verified and available in every request. Apply it to all code tasks, "
         "even if this preliminary route says none. The request or model cannot disable it. "
+        "Follow AGENTS.md when it conflicts with a skill example. "
         "Do not apply it to non-code tasks. "
         "Use read-only tools for file facts. If an edit tool is available, use it only for a requested change "
         "to an existing workspace file after reading that file; the host will show the exact diff and ask the user. "
