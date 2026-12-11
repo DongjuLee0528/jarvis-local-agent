@@ -157,7 +157,38 @@ class JarvisTest(unittest.TestCase):
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "api.txt: GET /items -> 200"}}]}
             self.assertEqual(run(request, send), "api.txt: GET /items -> 200")
         with patch("jarvis.API_REVIEW_LICENSE", Path("/missing/LICENSE")):
-            with self.assertRaisesRegex(RuntimeError, "API contract review skill verification failed"):
+            with self.assertRaisesRegex(RuntimeError, "api-contract-review skill verification failed"):
+                run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_software_debugging_skill_routes_only_diagnosis(self):
+        request = "작업 폴더의 로그를 읽고 런타임 오류 원인을 진단해 줘"
+        self.assertEqual(selected_review_skill(request), "software-debugging")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("런타임 오류를 고쳐 줘"), "none")
+        self.assertEqual(selected_review_skill("하드웨어 센서 오류 원인을 진단해 줘"), "none")
+        self.assertEqual(selected_review_skill("보안 취약점 오류 원인을 분석해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "error.log").write_text("ValueError: invalid id", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Software Debugging", body["messages"][0]["content"])
+                self.assertIn("do not choose a replacement default value", body["messages"][0]["content"])
+                self.assertNotIn("# API Contract Review", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"error.log"}'}}
+                    ]}}]}
+                self.assertEqual(body["messages"][-1]["content"], "ValueError: invalid id")
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "error.log: ValueError"}}]}
+            self.assertEqual(run(request, send), "error.log: ValueError")
+        with patch("jarvis.DEBUG_PATH", Path("/missing/software-debugging/SKILL.md")):
+            with self.assertRaisesRegex(RuntimeError, "software-debugging skill unavailable"):
                 run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_retries_only_incomplete_output(self):

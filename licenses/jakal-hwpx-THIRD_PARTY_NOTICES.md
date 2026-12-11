@@ -1,0 +1,23 @@
+# Third-Party Notices
+
+The top-level [LICENSE](./LICENSE) applies to original source code in this repository unless a file, directory, or notice says otherwise.
+
+## HWP and HWPX Compatibility Notice
+
+This project is an independent compatibility tool for working with `HWP` and `HWPX` documents.
+
+`Hancom`, `Hangul`, `HWP`, and `HWPX` are referenced only to describe file-format compatibility. No affiliation with, sponsorship by, or endorsement from the respective rights holders is claimed.
+
+## Sample and Fixture Documents
+
+Sample or fixture documents in this repository, including files under `examples/`, committed generated outputs, and any repository-root `*.hwp`, `*.hwpx`, or `*.pdf` files, may carry separate copyright, trademark, privacy, publicity, or template rights.
+
+Unless a file explicitly says otherwise, treat those documents as test or reference assets only. They are not automatically relicensed under the project's MIT license.
+
+## Redistribution Guidance
+
+If you redistribute this repository or a derivative:
+
+- keep the top-level `LICENSE` with project-authored code
+- confirm that you have the right to redistribute included sample documents
+- avoid using third-party product or trademark names in a way that suggests endorsement
