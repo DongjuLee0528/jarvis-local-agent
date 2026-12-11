@@ -3,7 +3,7 @@ import json
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from jarvis import output_limits, run, selected_skill
+from jarvis import output_limits, run, selected_skill, selected_review_skill
 from jarvis_files import execute_tool
 
 
@@ -131,6 +131,34 @@ class JarvisTest(unittest.TestCase):
             self.assertIn("even if this preliminary route says none", body["messages"][0]["content"])
             return {"choices": [{"finish_reason": "stop", "message": {"content": "완료"}}]}
         self.assertEqual(run("이거 해 줘", send), "완료")
+
+    def test_api_review_skill_is_read_only_and_verified(self):
+        request = "작업 폴더의 REST API 계약 호환성을 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "api-contract-review")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("REST API 계약을 수정해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "api.txt").write_text("GET /items -> 200", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# API Contract Review", body["messages"][0]["content"])
+                self.assertIn("# Ponytail", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"api.txt"}'}}
+                    ]}}]}
+                self.assertEqual(body["messages"][-1]["content"], "GET /items -> 200")
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "api.txt: GET /items -> 200"}}]}
+            self.assertEqual(run(request, send), "api.txt: GET /items -> 200")
+        with patch("jarvis.API_REVIEW_LICENSE", Path("/missing/LICENSE")):
+            with self.assertRaisesRegex(RuntimeError, "API contract review skill verification failed"):
+                run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_retries_only_incomplete_output(self):
         limits = []
