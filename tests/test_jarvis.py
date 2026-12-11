@@ -41,6 +41,73 @@ class JarvisTest(unittest.TestCase):
             return {"choices": [{"finish_reason": "stop", "message": {"content": "비어 있습니다."}}]}
         self.assertEqual(run("작업 폴더 목록 확인", send), "비어 있습니다.")
 
+    def test_list_read_answer_keeps_evidence_across_retry(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "a.txt").write_text("measured: 42", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "list", "type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}
+                    ]}}]}
+                if len(turns) == 2:
+                    self.assertIn("a.txt", body["messages"][-1]["content"])
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"a.txt"}'}}
+                    ]}}]}
+                self.assertEqual(body["messages"][-1]["content"], "measured: 42")
+                if len(turns) == 3:
+                    return {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "a.txt: 42"}}]}
+            self.assertEqual(run("작업 폴더에서 값을 확인해 줘", send), "a.txt: 42")
+            self.assertEqual([turn["max_tokens"] for turn in turns], [2048, 2048, 2048, 4096])
+
+    def test_read_only_failure_reports_step(self):
+        bad_call = {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+            {"id": "bad", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"../secret"}'}}
+        ]}}]}
+        with self.assertRaisesRegex(RuntimeError, "Read-only step 1 failed"):
+            run("작업 폴더 내용 확인", lambda *_: bad_call)
+        with self.assertRaisesRegex(RuntimeError, "No workspace files were inspected"):
+            run("작업 폴더 내용 확인", lambda *_: {"choices": [
+                {"finish_reason": "stop", "message": {"content": "확인했습니다."}}
+            ]})
+
+    def test_tool_call_limit_is_for_entire_request(self):
+        calls = []
+        def send(_, body):
+            calls.append(body)
+            number = len(calls)
+            return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                {"id": str(number), "type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}
+            ]}}]}
+        with self.assertRaisesRegex(RuntimeError, "Read-only step 5 failed"):
+            run("작업 폴더 목록 확인", send)
+        self.assertEqual(calls[-1]["tool_choice"], "none")
+
+    def test_combined_file_data_limit(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            for name in ("a.txt", "b.txt"):
+                (workspace / name).write_text("x" * 9000, encoding="utf-8")
+            calls = []
+            def send(_, body):
+                calls.append(body)
+                name = "a.txt" if len(calls) == 1 else "b.txt"
+                return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                    {"id": name, "type": "function", "function": {"name": "read_file", "arguments": json.dumps({"path": name})}}
+                ]}}]}
+            with self.assertRaisesRegex(RuntimeError, "Read-only step 2 failed: tool result budget exceeded"):
+                run("작업 폴더의 두 파일을 읽어 줘", send)
+
     def test_budget_selection(self):
         self.assertEqual(output_limits("파이썬 함수를 작성해 줘"), (4096, 6144))
         self.assertEqual(output_limits("안녕하세요"), (2048, 4096))
