@@ -8,7 +8,7 @@ JARVIS is a local AI agent project designed to understand natural-language reque
 - Automatically select approved skills, read files in the authorized workspace, and report results in Korean.
 - Treat the existing `~/ai-agent-config` directory as read-only. Copy any required files into JARVIS before adapting them.
 
-The local model has passed server and tool-call smoke checks. The CLI can now list and read files in its approved workspace. The full Agent Core is still in progress.
+The local model has passed server and tool-call smoke checks. The CLI can list, read, and propose one approved text replacement in its workspace. The full Agent Core is still in progress.
 
 ## Development setup
 
@@ -53,6 +53,7 @@ python3.12 jarvis.py '대한민국의 수도를 한국어 한 문장으로 알�
 python3.12 jarvis.py '작업 폴더의 파일 목록을 확인해 주세요.'
 python3.12 jarvis.py '작업 폴더의 API 계약과 클라이언트 응답 형식을 검토해 주세요.'
 python3.12 jarvis.py '작업 폴더의 로그와 코드를 읽고 오류 원인을 진단해 주세요.'
+python3.12 jarvis.py '작업 폴더의 note.txt에서 정확히 한 곳의 old를 new로 바꿔 주세요.'
 ```
 
 The CLI loads the original `AGENTS.md` rules and keeps the approved Ponytail skill in context for every request. The host checks its SHA-256 and license before sending the request; the model must apply Ponytail to code tasks and ignore it for non-code tasks. A preliminary keyword route chooses an initial output limit of 2048 tokens for ordinary requests or 4096 for obvious code-related requests. If the model reaches that limit, it retries once with 4096 or 6144 tokens. It reports empty, truncated, malformed, or think-tagged answers as failures. The 16K server context accommodates the shared rules, skill text, and response. The user does not need to choose token limits.
@@ -61,6 +62,6 @@ The host guarantees that the approved skill text is present; it cannot prove tha
 
 For approved API contract reviews and software diagnostics, the host verifies the selected skill's SHA-256 and source license, requires at least one read-only workspace inspection, and keeps the skill analysis-only. Software debugging is not selected for fix requests or hardware and security problems. These skills may reference other workflows, but they are not activated or installed by this CLI. A review can inspect at most four files or directories per request under the existing tool limits.
 
-The model can use `list_files` and `read_file` only inside Git-ignored `workspace/`. Put files there before asking JARVIS to inspect them. The host rejects absolute paths, parent traversal, hidden names, common secret file names (`id_*`, `*.env`, `*.pem`, `*.key`), and symlinks. It lists at most 100 entries and reads UTF-8 regular files up to 16 KiB. Each request allows at most four read-only tool calls. There are no model-accessible write, shell, or network tools yet. Larger computer tasks still require more Agent Core work.
+The model can use `list_files` and `read_file` only inside Git-ignored `workspace/`. Put files there before asking JARVIS to inspect them. The host rejects absolute paths, parent traversal, hidden names, common secret file names (`id_*`, `*.env`, `*.pem`, `*.key`), and symlinks. It lists at most 100 entries and reads UTF-8 regular files up to 16 KiB. Each request allows at most four tool calls. For an explicit edit request, `replace_in_file` can change one unique text occurrence in an existing UTF-8 workspace file. The model must read that file first; the host prints the exact diff and waits for `y` before saving. Entering anything else leaves the file unchanged. Shell, network, and Git tools remain unavailable to the model. Larger computer tasks still require more Agent Core work.
 
 For a workspace question, JARVIS can list directories, read relevant files, and answer in one request. The host keeps earlier tool results when it retries a truncated model response, limits combined tool results to 16 KiB, and reports which read-only step failed. If the model answers a clear workspace request without inspecting files, the host rejects the unverified answer. The model is instructed to name the paths used; the host does not validate every claim in the final prose.

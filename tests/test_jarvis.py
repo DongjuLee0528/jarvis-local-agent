@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
-from jarvis_files import execute_tool
+from jarvis_files import execute_edit_tool, execute_tool
 
 
 class JarvisTest(unittest.TestCase):
@@ -209,6 +209,63 @@ class JarvisTest(unittest.TestCase):
     def test_rejects_exhausted_retry(self):
         with self.assertRaisesRegex(RuntimeError, "exhausted"):
             run("안녕", lambda *_: {"choices": [{"finish_reason": "length", "message": {"content": "partial"}}]})
+
+    def test_edit_requires_read_and_explicit_approval(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            target = workspace / "note.txt"
+            target.write_text("old value\n", encoding="utf-8")
+            turns = []
+            previews = []
+            def send(_, body):
+                turns.append(body)
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file", "replace_in_file"])
+                if len(turns) == 1:
+                    call = {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"note.txt"}'}}
+                elif len(turns) == 2:
+                    call = {"id": "edit", "type": "function", "function": {"name": "replace_in_file", "arguments": '{"path":"note.txt","old":"old","new":"new"}'}}
+                else:
+                    self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
+                    return {"choices": [{"finish_reason": "stop", "message": {"content": "note.txt 수정 완료"}}]}
+                return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [call]}}]}
+            self.assertEqual(run("작업 폴더의 note.txt를 수정해 줘", send, lambda diff: previews.append(diff) or True), "note.txt 수정 완료")
+            self.assertIn("-old value", previews[0])
+            self.assertIn("+new value", previews[0])
+            self.assertEqual(target.read_text(encoding="utf-8"), "new value\n")
+
+            target.write_text("old value\n", encoding="utf-8")
+            edit = {"type": "function", "function": {"name": "replace_in_file", "arguments": '{"path":"note.txt","old":"old","new":"new"}'}}
+            self.assertEqual(json.loads(execute_edit_tool(workspace, edit, lambda _: False))["status"], "declined")
+            self.assertEqual(target.read_text(encoding="utf-8"), "old value\n")
+            def changed_during_preview(_):
+                target.write_text("someone else changed it\n", encoding="utf-8")
+                return True
+            with self.assertRaisesRegex(RuntimeError, "changed after preview"):
+                execute_edit_tool(workspace, edit, changed_during_preview)
+            self.assertEqual(target.read_text(encoding="utf-8"), "someone else changed it\n")
+
+    def test_edit_rejects_unsafe_or_ambiguous_targets(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            (workspace / "repeat.txt").write_text("old old", encoding="utf-8")
+            (workspace / "linked.txt").symlink_to(workspace / "repeat.txt")
+            for path in ("../repeat.txt", "linked.txt", "repeat.txt"):
+                call = {"type": "function", "function": {"name": "replace_in_file", "arguments": json.dumps({"path": path, "old": "old", "new": "new"})}}
+                with self.subTest(path=path), self.assertRaises((ValueError, OSError)):
+                    execute_edit_tool(workspace, call, lambda _: self.fail("Unsafe edit reached approval"))
+            self.assertEqual((workspace / "repeat.txt").read_text(encoding="utf-8"), "old old")
+
+        edit = {"id": "edit", "type": "function", "function": {"name": "replace_in_file", "arguments": '{"path":"note.txt","old":"old","new":"new"}'}}
+        with self.assertRaisesRegex(RuntimeError, "Read the target file"):
+            run("작업 폴더의 note.txt를 수정해 줘", lambda *_: {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [edit]}}]}, lambda _: self.fail("Edit reached approval"))
+        self.assertEqual(run("문서를 검토해 줘", lambda _, body: (
+            self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+            or {"choices": [{"finish_reason": "stop", "message": {"content": "확인했습니다."}}]}
+        )), "확인했습니다.")
 
 
 if __name__ == "__main__":

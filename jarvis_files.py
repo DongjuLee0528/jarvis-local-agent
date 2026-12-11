@@ -1,5 +1,7 @@
+import difflib
 import json
 import os
+import secrets
 import stat
 from pathlib import Path
 
@@ -14,6 +16,13 @@ TOOLS = [
         ("read_file", "Read a small UTF-8 file in the approved workspace"),
     )
 ]
+EDIT_TOOL = {"type": "function", "function": {
+    "name": "replace_in_file",
+    "description": "Propose one exact text replacement in an existing UTF-8 workspace file; the host shows a diff and asks the user before saving",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}},
+        "required": ["path", "old", "new"], "additionalProperties": False},
+}}
 
 
 def visible(name: str) -> bool:
@@ -82,3 +91,71 @@ def execute_tool(workspace: Path, call: dict) -> str:
         return content.decode("utf-8")
     finally:
         os.close(fd)
+
+
+def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
+    function = call.get("function")
+    if call.get("type") != "function" or not isinstance(function, dict) or function.get("name") != "replace_in_file":
+        raise ValueError("Unknown edit tool")
+    try:
+        args = json.loads(function["arguments"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid edit arguments") from exc
+    if not isinstance(args, dict) or set(args) != {"path", "old", "new"}:
+        raise ValueError("Edit requires path, old, and new")
+    parts = parts_for(args["path"])
+    old, new = args["old"], args["new"]
+    if not parts or not isinstance(old, str) or not isinstance(new, str) or not old or old == new:
+        raise ValueError("Edit requires a file and a nonempty change")
+    if len(old.encode("utf-8")) > MAX_FILE_BYTES or len(new.encode("utf-8")) > MAX_FILE_BYTES:
+        raise ValueError("Edit text is too large")
+
+    parent_fd = open_workspace_path(workspace, parts[:-1], directory=True)
+    try:
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            original_stat = os.fstat(fd)
+            if not stat.S_ISREG(original_stat.st_mode) or original_stat.st_size > MAX_FILE_BYTES:
+                raise ValueError("File is not a small regular file")
+            original_bytes = os.read(fd, MAX_FILE_BYTES + 1)
+            if len(original_bytes) > MAX_FILE_BYTES:
+                raise ValueError("File is too large")
+            original = original_bytes.decode("utf-8")
+        finally:
+            os.close(fd)
+        if original.count(old) != 1:
+            raise ValueError("Old text must occur exactly once")
+        updated = original.replace(old, new, 1)
+        updated_bytes = updated.encode("utf-8")
+        if len(updated_bytes) > MAX_FILE_BYTES:
+            raise ValueError("Edited file is too large")
+        diff = "".join(difflib.unified_diff(original.splitlines(keepends=True), updated.splitlines(keepends=True),
+                                            fromfile=args["path"], tofile=args["path"] + " (proposed)"))
+        if not approve(diff):
+            return json.dumps({"status": "declined", "path": args["path"]})
+        current_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            current_stat = os.fstat(current_fd)
+            if (current_stat.st_dev, current_stat.st_ino) != (original_stat.st_dev, original_stat.st_ino) or os.read(current_fd, MAX_FILE_BYTES + 1) != original_bytes:
+                raise RuntimeError("File changed after preview; edit cancelled")
+        finally:
+            os.close(current_fd)
+        temporary = ".jarvis-edit-" + secrets.token_hex(16)
+        temp_fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent_fd)
+        try:
+            with os.fdopen(temp_fd, "wb") as output:
+                output.write(updated_bytes)
+                output.flush()
+                os.fchmod(output.fileno(), stat.S_IMODE(original_stat.st_mode))
+            current_stat = os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+            if (current_stat.st_dev, current_stat.st_ino) != (original_stat.st_dev, original_stat.st_ino):
+                raise RuntimeError("File changed before save; edit cancelled")
+            os.replace(temporary, parts[-1], src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        finally:
+            try:
+                os.unlink(temporary, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        return json.dumps({"status": "applied", "path": args["path"]})
+    finally:
+        os.close(parent_fd)
