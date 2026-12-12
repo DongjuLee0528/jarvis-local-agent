@@ -30,6 +30,12 @@ CREATE_TOOL = {"type": "function", "function": {
         "path": {"type": "string"}, "content": {"type": "string"}},
         "required": ["path", "content"], "additionalProperties": False},
 }}
+DIRECTORY_TOOL = {"type": "function", "function": {
+    "name": "create_directory",
+    "description": "Propose a new workspace directory; the host asks the user before creating it",
+    "parameters": {"type": "object", "properties": {"path": {"type": "string"}},
+                   "required": ["path"], "additionalProperties": False},
+}}
 
 
 def visible(name: str) -> bool:
@@ -209,6 +215,35 @@ def execute_create_tool(workspace: Path, call: dict, approve) -> str:
             os.link(temporary, parts[-1], src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
         finally:
             os.unlink(temporary, dir_fd=parent_fd)
+        return json.dumps({"status": "applied", "path": args["path"]})
+    finally:
+        os.close(parent_fd)
+
+
+def execute_directory_tool(workspace: Path, call: dict, approve) -> str:
+    function = call.get("function")
+    if call.get("type") != "function" or not isinstance(function, dict) or function.get("name") != "create_directory":
+        raise ValueError("Unknown directory tool")
+    try:
+        args = json.loads(function["arguments"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid directory arguments") from exc
+    if not isinstance(args, dict) or set(args) != {"path"}:
+        raise ValueError("Directory requires only a path")
+    parts = parts_for(args["path"])
+    if not parts:
+        raise ValueError("A directory path is required")
+    parent_fd = open_workspace_path(workspace, parts[:-1], directory=True)
+    try:
+        try:
+            os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError("Workspace path already exists")
+        if not approve(f"Create directory: {args['path']}/\n"):
+            return json.dumps({"status": "declined", "path": args["path"]})
+        os.mkdir(parts[-1], 0o700, dir_fd=parent_fd)
         return json.dumps({"status": "applied", "path": args["path"]})
     finally:
         os.close(parent_fd)
