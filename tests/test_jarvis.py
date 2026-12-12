@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
-from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_tool
+from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
 
 
@@ -29,6 +29,50 @@ class JarvisTest(unittest.TestCase):
                 execute_tool(workspace, {"type": "function", "function": {"name": "read_file", "arguments": '{"path":"note.txt","extra":1}'}})
             with self.assertRaises(ValueError):
                 execute_tool(workspace, {"type": "function", "function": {"name": "delete_file", "arguments": '{"path":"note.txt"}'}})
+
+    def test_search_respects_workspace_boundary_and_reports_skips(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            (workspace / "src").mkdir(parents=True)
+            (workspace / "src/main.py").write_text("first\nneedle here\nNeedle differs\n", encoding="utf-8")
+            (workspace / ".hidden.py").write_text("needle", encoding="utf-8")
+            (workspace / "src/large.py").write_text("needle" * 4000, encoding="utf-8")
+            (workspace / "src/binary.py").write_bytes(b"\xffneedle")
+            (workspace / "linked").symlink_to(Path(root))
+            call = {"type": "function", "function": {"name": "search_files", "arguments": '{"path":".","query":"needle"}'}}
+            result = json.loads(execute_search_tool(workspace, call))
+            self.assertEqual(result["matches"], [{"path": "src/main.py", "line": 2, "text": "needle here"}])
+            self.assertEqual(result["scanned_files"], 1)
+            self.assertEqual(result["skipped_files"], 2)
+            self.assertFalse(result["truncated"])
+            for path in ("../", "/tmp", "linked"):
+                with self.subTest(path=path), self.assertRaises((ValueError, OSError)):
+                    execute_search_tool(workspace, {"type": "function", "function": {"name": "search_files", "arguments": json.dumps({"path": path, "query": "needle"})}})
+            with self.assertRaises(ValueError):
+                execute_search_tool(workspace, {"type": "function", "function": {"name": "search_files", "arguments": '{"path":".","query":""}'}})
+
+    def test_search_bounds_results_and_routes_to_model(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "many.txt").write_text("needle\n" * 25, encoding="utf-8")
+            call = {"id": "search", "type": "function", "function": {"name": "search_files", "arguments": '{"path":".","query":"needle"}'}}
+            result = json.loads(execute_search_tool(workspace, call))
+            self.assertEqual(len(result["matches"]), 20)
+            self.assertTrue(result["truncated"])
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file", "search_files"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [call]}}]}
+                self.assertTrue(json.loads(body["messages"][-1]["content"])["truncated"])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "many.txt에서 찾았으며 결과가 잘렸습니다."}}]}
+            self.assertIn("many.txt", run("작업 폴더에서 needle을 검색해 줘", send))
+            with self.assertRaisesRegex(RuntimeError, "No workspace files were inspected"):
+                run("needle을 검색해 줘", lambda *_: {"choices": [{"finish_reason": "stop", "message": {"content": "없습니다."}}]})
 
     def test_tool_result_reaches_model(self):
         calls = []

@@ -8,7 +8,7 @@ JARVIS is a local AI agent project designed to understand natural-language reque
 - Automatically select approved skills, read files in the authorized workspace, and report results in Korean.
 - Treat the existing `~/ai-agent-config` directory as read-only. Copy any required files into JARVIS before adapting them.
 
-The local model has passed server and tool-call smoke checks. The CLI can list, read, propose one approved text replacement, and propose a new file or directory in its workspace. The full Agent Core is still in progress.
+The local model has passed server and tool-call smoke checks. The CLI can list, read, search, propose one approved text replacement, and propose a new file or directory in its workspace. The full Agent Core is still in progress.
 
 ## Development setup
 
@@ -51,6 +51,7 @@ In a second terminal, send a natural-language request:
 cd ~/JARVIS
 python3.12 jarvis.py '대한민국의 수도를 한국어 한 문장으로 알려 주세요.'
 python3.12 jarvis.py '작업 폴더의 파일 목록을 확인해 주세요.'
+python3.12 jarvis.py '작업 폴더에서 TODO를 검색해 주세요.'
 python3.12 jarvis.py '작업 폴더의 API 계약과 클라이언트 응답 형식을 검토해 주세요.'
 python3.12 jarvis.py '작업 폴더의 로그와 코드를 읽고 오류 원인을 진단해 주세요.'
 python3.12 jarvis.py '작업 폴더의 note.txt에서 정확히 한 곳의 old를 new로 바꿔 주세요.'
@@ -66,6 +67,8 @@ The host guarantees that the approved skill text is present; it cannot prove tha
 For approved API contract reviews and software diagnostics, the host verifies the selected skill's SHA-256 and source license, requires at least one read-only workspace inspection, and keeps the skill analysis-only. Software debugging is not selected for fix requests or hardware and security problems. These skills may reference other workflows, but they are not activated or installed by this CLI. A review can inspect at most four files or directories per request under the existing tool limits.
 
 The model can use `list_files` and `read_file` only inside Git-ignored `workspace/`. Put files there before asking JARVIS to inspect them. The host rejects absolute paths, parent traversal, hidden names, common secret file names (`id_*`, `*.env`, `*.pem`, `*.key`), and symlinks. It lists at most 100 entries and reads UTF-8 regular files up to 16 KiB. Each request allows at most four tool calls. For an explicit edit request, `replace_in_file` can change one unique text occurrence in an existing UTF-8 workspace file. The model must read that file first. For an explicit new-file request, `create_file` can propose a UTF-8 file up to 16 KiB in an existing workspace directory; it refuses any existing path. For an explicit new-directory request, `create_directory` can propose a directory under an existing workspace parent and refuses any existing path. The host shows the proposed file content as a diff or the proposed directory path and waits for `y` before creating either. Entering anything else leaves the workspace unchanged. Shell, network, and Git tools remain unavailable to the model. Larger computer tasks still require more Agent Core work.
+
+For an explicit search request, `search_files` searches visible UTF-8 workspace files for a literal, case-sensitive string and returns paths, line numbers, and short matching snippets. It accepts a search string up to 128 UTF-8 bytes, traverses at most four directory levels and 200 visible entries, and returns at most 20 matches within an 8 KiB result budget. It reports skipped large or non-UTF-8 files and whether the search was truncated. A directory with more than 100 visible entries causes an error rather than an incomplete result. Search does not follow symlinks or run shell commands.
 
 For a workspace question, JARVIS can list directories, read relevant files, and answer in one request. The host keeps earlier tool results when it retries a truncated model response, limits combined tool results to 16 KiB, and reports which read-only step failed. If the model answers a clear workspace request without inspecting files, the host rejects the unverified answer. The model is instructed to name the paths used; the host does not validate every claim in the final prose.
 
