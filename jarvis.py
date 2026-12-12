@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from jarvis_files import CREATE_TOOL, DIRECTORY_TOOL, EDIT_TOOL, TOOLS, execute_create_tool, execute_directory_tool, execute_edit_tool, execute_tool
+from jarvis_files import CREATE_TOOL, DIRECTORY_TOOL, EDIT_TOOL, SEARCH_TOOL, TOOLS, execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import GRAPHIFY_TOOL, execute_graphify_query, graph_available
 
 ROOT = Path(__file__).resolve().parent
@@ -28,6 +28,7 @@ CODE_HINT = re.compile(
     re.IGNORECASE,
 )
 FILE_HINT = re.compile(r"작업 폴더|workspace/|파일 목록|파일 내용|파일을 읽|폴더에서|폴더의|list_files|read_file", re.IGNORECASE)
+SEARCH_INTENT = re.compile(r"찾|검색|\b(?:search|find|locate)\b", re.IGNORECASE)
 API_SURFACE = re.compile(r"\b(?:api|rest|openapi|dto|websocket|webhook)\b|엔드포인트|웹훅|메시지 스키마", re.IGNORECASE)
 API_REVIEW = re.compile(r"계약|호환|스키마|검토|리뷰|\b(?:contract|compatibility|review|schema)\b", re.IGNORECASE)
 API_CHANGE = re.compile(r"고쳐|수정|구현|작성|\b(?:fix|implement|build|write)\b", re.IGNORECASE)
@@ -112,7 +113,9 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     edit_allowed = bool(EDIT_INTENT.search(request)) and review_skill == "none"
     create_allowed = bool(CREATE_INTENT.search(request)) and review_skill == "none"
     directory_allowed = bool(DIRECTORY_INTENT.search(request)) and review_skill == "none"
-    available_tools = TOOLS + [GRAPHIFY_TOOL] if review_skill == "graphify" else TOOLS + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else []) + ([DIRECTORY_TOOL] if directory_allowed else [])
+    search_allowed = bool(SEARCH_INTENT.search(request))
+    read_tools = TOOLS + ([SEARCH_TOOL] if search_allowed else [])
+    available_tools = read_tools + [GRAPHIFY_TOOL] if review_skill == "graphify" else read_tools + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else []) + ([DIRECTORY_TOOL] if directory_allowed else [])
     system = (
         f"Follow the project rules below. Preliminary skill route: {skill}. "
         f"Approved analysis skill: {review_skill}. "
@@ -122,6 +125,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "Do not apply it to non-code tasks. "
         "Use read-only tools for file facts. If an edit tool is available, use it only for a requested change "
         "to an existing workspace file after reading that file; the host will show the exact diff and ask the user. "
+        "If a search tool is available, use it only for a requested literal workspace search; "
+        "report when its results are truncated or files were skipped. Read relevant matches before making detailed claims. "
         "If a create tool is available, use it only to propose a requested new workspace file; "
         "the host will show its full content and ask the user. Never overwrite an existing path. "
         "If a directory tool is available, use it only for a requested new workspace directory; "
@@ -194,6 +199,10 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if tool_bytes + len(directory_path.encode("utf-8")) + 128 > MAX_TOOL_BYTES:
                             raise ValueError("Tool result budget exceeded before directory creation")
                         result_text = execute_directory_tool(workspace, call, approve)
+                    elif function.get("name") == "search_files":
+                        if not search_allowed:
+                            raise ValueError("Search tool is not available for this request")
+                        result_text = execute_search_tool(workspace, call)
                     elif function.get("name") == "graphify_query":
                         if review_skill != "graphify":
                             raise ValueError("Graphify tool is not available for this request")
@@ -203,7 +212,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if function.get("name") == "read_file":
                             read_paths.add(json.loads(function["arguments"])["path"])
                 except (ValueError, OSError, UnicodeError, RuntimeError, KeyError, TypeError) as exc:
-                    label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
+                    label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Search" if function.get("name") == "search_files" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
                     raise RuntimeError(f"{label} step {step} failed: {exc}") from exc
                 tool_bytes += len(result_text.encode("utf-8"))
                 if tool_bytes > MAX_TOOL_BYTES:
@@ -212,7 +221,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
             continue
         if reason != "stop" or not isinstance(content, str) or not content.strip():
             raise RuntimeError(f"Model returned no complete answer (finish_reason={reason})")
-        if (FILE_HINT.search(request) or review_skill != "none") and not seen_ids:
+        if (FILE_HINT.search(request) or SEARCH_INTENT.search(request) or review_skill != "none") and not seen_ids:
             raise RuntimeError("No workspace files were inspected; cannot verify the answer")
         if "<think>" in content or "</think>" in content:
             raise RuntimeError("Reasoning text leaked into the final answer")
