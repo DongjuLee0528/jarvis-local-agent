@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
-from jarvis_files import execute_edit_tool, execute_tool
+from jarvis_files import execute_create_tool, execute_edit_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
 
 
@@ -268,6 +268,55 @@ class JarvisTest(unittest.TestCase):
             self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
             or {"choices": [{"finish_reason": "stop", "message": {"content": "확인했습니다."}}]}
         )), "확인했습니다.")
+
+    def test_create_requires_approval_and_never_overwrites(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            target = workspace / "hello.py"
+            previews = []
+            calls = []
+            def send(_, body):
+                calls.append(body)
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file", "create_file"])
+                if len(calls) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "create", "type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "hello.py", "content": "print('hello')\n"})}}
+                    ]}}]}
+                self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "hello.py 생성 완료"}}]}
+            self.assertEqual(run("작업 폴더에 새 hello.py 파일을 만들어 줘", send, lambda diff: previews.append(diff) or True), "hello.py 생성 완료")
+            self.assertIn("+print('hello')", previews[0])
+            self.assertEqual(target.read_text(encoding="utf-8"), "print('hello')\n")
+            create = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "hello.py", "content": "different\n"})}}
+            with self.assertRaises(FileExistsError):
+                execute_create_tool(workspace, create, lambda _: self.fail("Existing file reached approval"))
+            self.assertEqual(target.read_text(encoding="utf-8"), "print('hello')\n")
+            other = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "other.txt", "content": "draft\n"})}}
+            self.assertEqual(json.loads(execute_create_tool(workspace, other, lambda _: False))["status"], "declined")
+            self.assertFalse((workspace / "other.txt").exists())
+            empty = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "empty.txt", "content": ""})}}
+            self.assertEqual(json.loads(execute_create_tool(workspace, empty, lambda diff: previews.append(diff) or False))["status"], "declined")
+            self.assertIn("proposed empty file", previews[-1])
+
+    def test_create_rejects_unsafe_paths_and_concurrent_target(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            (workspace / "linked").symlink_to(Path(root))
+            for path in ("../outside.txt", "/tmp/outside.txt", ".env", "linked/outside.txt"):
+                call = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": path, "content": "data"})}}
+                with self.subTest(path=path), self.assertRaises((ValueError, OSError)):
+                    execute_create_tool(workspace, call, lambda _: self.fail("Unsafe path reached approval"))
+            race = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "race.txt", "content": "model"})}}
+            def create_during_preview(_):
+                (workspace / "race.txt").write_text("user", encoding="utf-8")
+                return True
+            with self.assertRaises(FileExistsError):
+                execute_create_tool(workspace, race, create_during_preview)
+            self.assertEqual((workspace / "race.txt").read_text(encoding="utf-8"), "user")
 
     def test_graphify_routes_only_existing_analysis_data(self):
         request = "작업 폴더의 기존 Graphify 그래프로 의존성을 분석해 줘"
