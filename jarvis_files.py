@@ -23,6 +23,13 @@ EDIT_TOOL = {"type": "function", "function": {
         "path": {"type": "string"}, "old": {"type": "string"}, "new": {"type": "string"}},
         "required": ["path", "old", "new"], "additionalProperties": False},
 }}
+CREATE_TOOL = {"type": "function", "function": {
+    "name": "create_file",
+    "description": "Propose a new UTF-8 workspace file; the host shows all contents and asks the user before creating it",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"}, "content": {"type": "string"}},
+        "required": ["path", "content"], "additionalProperties": False},
+}}
 
 
 def visible(name: str) -> bool:
@@ -156,6 +163,52 @@ def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
                 os.unlink(temporary, dir_fd=parent_fd)
             except FileNotFoundError:
                 pass
+        return json.dumps({"status": "applied", "path": args["path"]})
+    finally:
+        os.close(parent_fd)
+
+
+def execute_create_tool(workspace: Path, call: dict, approve) -> str:
+    function = call.get("function")
+    if call.get("type") != "function" or not isinstance(function, dict) or function.get("name") != "create_file":
+        raise ValueError("Unknown create tool")
+    try:
+        args = json.loads(function["arguments"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid create arguments") from exc
+    if not isinstance(args, dict) or set(args) != {"path", "content"}:
+        raise ValueError("Create requires path and content")
+    parts = parts_for(args["path"])
+    content = args["content"]
+    if not parts or not isinstance(content, str):
+        raise ValueError("Create requires a file path and UTF-8 content")
+    content_bytes = content.encode("utf-8")
+    if len(content_bytes) > MAX_FILE_BYTES:
+        raise ValueError("New file is too large")
+
+    parent_fd = open_workspace_path(workspace, parts[:-1], directory=True)
+    try:
+        try:
+            os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise FileExistsError("Workspace file already exists")
+        diff = "".join(difflib.unified_diff([], content.splitlines(keepends=True),
+                                            fromfile="/dev/null", tofile=args["path"] + " (proposed)"))
+        if not diff:
+            diff = f"--- /dev/null\n+++ {args['path']} (proposed empty file)\n"
+        if not approve(diff):
+            return json.dumps({"status": "declined", "path": args["path"]})
+        temporary = ".jarvis-create-" + secrets.token_hex(16)
+        temp_fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent_fd)
+        try:
+            with os.fdopen(temp_fd, "wb") as output:
+                output.write(content_bytes)
+                output.flush()
+            os.link(temporary, parts[-1], src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
+        finally:
+            os.unlink(temporary, dir_fd=parent_fd)
         return json.dumps({"status": "applied", "path": args["path"]})
     finally:
         os.close(parent_fd)

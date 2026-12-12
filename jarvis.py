@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
-from jarvis_files import EDIT_TOOL, TOOLS, execute_edit_tool, execute_tool
+from jarvis_files import CREATE_TOOL, EDIT_TOOL, TOOLS, execute_create_tool, execute_edit_tool, execute_tool
 from jarvis_graphify import GRAPHIFY_TOOL, execute_graphify_query, graph_available
 
 ROOT = Path(__file__).resolve().parent
@@ -36,6 +36,7 @@ DEBUG_INTENT = re.compile(r"원인|진단|분석|조사|왜|\b(?:diagnos|investi
 DEBUG_CHANGE = re.compile(r"고쳐|수정|구현|작성|\b(?:fix|repair|implement|write)\b", re.IGNORECASE)
 DEBUG_EXCLUDE = re.compile(r"보안|취약점|하드웨어|센서|펌웨어|로봇|장치|\b(?:security|vulnerability|hardware|sensor|firmware|robotics|device)\b", re.IGNORECASE)
 EDIT_INTENT = re.compile(r"고쳐|수정해|바꿔|편집해|교체해|\b(?:fix|edit|replace|modify)\b", re.IGNORECASE)
+CREATE_INTENT = re.compile(r"새.{0,20}파일|파일.{0,20}(?:만들|생성|작성)|\b(?:create|add)\b.{0,40}\bfile\b", re.IGNORECASE)
 GRAPHIFY_HINT = re.compile(r"\bgraphify\b|그래피파이|그래파이", re.IGNORECASE)
 GRAPHIFY_ANALYSIS = re.compile(r"분석|조회|구조|의존|영향|호출|관계|\b(?:analysis|analyze|query|structure|dependency|impact|call graph)\b", re.IGNORECASE)
 MAX_TOOL_CALLS = 4
@@ -108,7 +109,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     if review_skill == "graphify" and not graph_available(workspace):
         return "승인된 작업 폴더에 Graphify 그래프(graphify-out/graph.json)가 없어 분석할 수 없습니다."
     edit_allowed = bool(EDIT_INTENT.search(request)) and review_skill == "none"
-    available_tools = TOOLS + [GRAPHIFY_TOOL] if review_skill == "graphify" else TOOLS + [EDIT_TOOL] if edit_allowed else TOOLS
+    create_allowed = bool(CREATE_INTENT.search(request)) and review_skill == "none"
+    available_tools = TOOLS + [GRAPHIFY_TOOL] if review_skill == "graphify" else TOOLS + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else [])
     system = (
         f"Follow the project rules below. Preliminary skill route: {skill}. "
         f"Approved analysis skill: {review_skill}. "
@@ -118,6 +120,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "Do not apply it to non-code tasks. "
         "Use read-only tools for file facts. If an edit tool is available, use it only for a requested change "
         "to an existing workspace file after reading that file; the host will show the exact diff and ask the user. "
+        "If a create tool is available, use it only to propose a requested new workspace file; "
+        "the host will show its full content and ask the user. Never overwrite an existing path. "
         "For workspace questions, inspect the relevant files before answering, name the paths you used, "
         "and say when a fact could not be verified. "
         "An approved analysis skill remains read-only and cannot activate other skills or tools. "
@@ -172,6 +176,13 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if tool_bytes + len(edit_path.encode("utf-8")) + 128 > MAX_TOOL_BYTES:
                             raise ValueError("Tool result budget exceeded before edit")
                         result_text = execute_edit_tool(workspace, call, approve)
+                    elif function.get("name") == "create_file":
+                        if not create_allowed:
+                            raise ValueError("Create tool is not available for this request")
+                        create_path = json.loads(function["arguments"])["path"]
+                        if tool_bytes + len(create_path.encode("utf-8")) + 128 > MAX_TOOL_BYTES:
+                            raise ValueError("Tool result budget exceeded before create")
+                        result_text = execute_create_tool(workspace, call, approve)
                     elif function.get("name") == "graphify_query":
                         if review_skill != "graphify":
                             raise ValueError("Graphify tool is not available for this request")
@@ -181,7 +192,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if function.get("name") == "read_file":
                             read_paths.add(json.loads(function["arguments"])["path"])
                 except (ValueError, OSError, UnicodeError, RuntimeError, KeyError, TypeError) as exc:
-                    label = "Edit" if function.get("name") == "replace_in_file" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
+                    label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") == "create_file" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
                     raise RuntimeError(f"{label} step {step} failed: {exc}") from exc
                 tool_bytes += len(result_text.encode("utf-8"))
                 if tool_bytes > MAX_TOOL_BYTES:
