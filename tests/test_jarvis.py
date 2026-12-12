@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
-from jarvis_files import execute_create_tool, execute_edit_tool, execute_tool
+from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
 
 
@@ -317,6 +317,50 @@ class JarvisTest(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 execute_create_tool(workspace, race, create_during_preview)
             self.assertEqual((workspace / "race.txt").read_text(encoding="utf-8"), "user")
+
+    def test_directory_creation_requires_approval_and_existing_parent(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            previews = []
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file", "create_directory"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "mkdir", "type": "function", "function": {"name": "create_directory", "arguments": '{"path":"src"}'}}
+                    ]}}]}
+                self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "src 폴더를 만들었습니다."}}]}
+            self.assertEqual(run("작업 폴더에 새 폴더 src를 만들어 줘", send, lambda preview: previews.append(preview) or True), "src 폴더를 만들었습니다.")
+            self.assertEqual(previews, ["Create directory: src/\n"])
+            self.assertTrue((workspace / "src").is_dir())
+            call = {"type": "function", "function": {"name": "create_directory", "arguments": '{"path":"src/nested"}'}}
+            self.assertEqual(json.loads(execute_directory_tool(workspace, call, lambda _: False))["status"], "declined")
+            self.assertFalse((workspace / "src/nested").exists())
+            self.assertEqual(json.loads(execute_directory_tool(workspace, call, lambda _: True))["status"], "applied")
+            self.assertTrue((workspace / "src/nested").is_dir())
+            with self.assertRaises(FileExistsError):
+                execute_directory_tool(workspace, call, lambda _: self.fail("Existing directory reached approval"))
+
+    def test_directory_rejects_unsafe_and_concurrent_paths(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            (workspace / "linked").symlink_to(Path(root))
+            for path in (".", "../outside", "/tmp/outside", ".hidden", "linked/outside", "missing/child"):
+                call = {"type": "function", "function": {"name": "create_directory", "arguments": json.dumps({"path": path})}}
+                with self.subTest(path=path), self.assertRaises((ValueError, OSError)):
+                    execute_directory_tool(workspace, call, lambda _: self.fail("Unsafe path reached approval"))
+            race = {"type": "function", "function": {"name": "create_directory", "arguments": '{"path":"race"}'}}
+            def create_during_preview(_):
+                (workspace / "race").mkdir()
+                return True
+            with self.assertRaises(FileExistsError):
+                execute_directory_tool(workspace, race, create_during_preview)
 
     def test_graphify_routes_only_existing_analysis_data(self):
         request = "작업 폴더의 기존 Graphify 그래프로 의존성을 분석해 줘"
