@@ -7,6 +7,9 @@ from pathlib import Path
 
 MAX_FILE_BYTES = 16 * 1024
 MAX_ENTRIES = 100
+MAX_SEARCH_ENTRIES = 200
+MAX_SEARCH_MATCHES = 20
+MAX_SEARCH_DEPTH = 4
 TOOLS = [
     {"type": "function", "function": {"name": name, "description": description,
         "parameters": {"type": "object", "properties": {"path": {"type": "string"}},
@@ -16,6 +19,13 @@ TOOLS = [
         ("read_file", "Read a small UTF-8 file in the approved workspace"),
     )
 ]
+SEARCH_TOOL = {"type": "function", "function": {
+    "name": "search_files",
+    "description": "Search visible UTF-8 workspace files for a literal, case-sensitive string; returns paths, line numbers, and bounded snippets",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"}, "query": {"type": "string"}},
+        "required": ["path", "query"], "additionalProperties": False},
+}}
 EDIT_TOOL = {"type": "function", "function": {
     "name": "replace_in_file",
     "description": "Propose one exact text replacement in an existing UTF-8 workspace file; the host shows a diff and asks the user before saving",
@@ -104,6 +114,91 @@ def execute_tool(workspace: Path, call: dict) -> str:
         return content.decode("utf-8")
     finally:
         os.close(fd)
+
+
+def execute_search_tool(workspace: Path, call: dict) -> str:
+    function = call.get("function")
+    if call.get("type") != "function" or not isinstance(function, dict) or function.get("name") != "search_files":
+        raise ValueError("Unknown search tool")
+    try:
+        args = json.loads(function["arguments"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid search arguments") from exc
+    if not isinstance(args, dict) or set(args) != {"path", "query"}:
+        raise ValueError("Search requires path and query")
+    parts = parts_for(args["path"])
+    query = args["query"]
+    if not isinstance(query, str) or not query or any(char in query for char in "\r\n") or len(query.encode("utf-8")) > 128:
+        raise ValueError("Search query must be a single line of at most 128 UTF-8 bytes")
+
+    pending = [(parts, 0)]
+    matches = []
+    scanned_files = skipped_files = visited = 0
+    result_bytes = 100
+    truncated = False
+    while pending and not truncated:
+        directory_parts, depth = pending.pop(0)
+        directory_fd = open_workspace_path(workspace, directory_parts, directory=True)
+        try:
+            names = sorted(name for name in os.listdir(directory_fd) if visible(name))
+            if len(names) > MAX_ENTRIES:
+                raise ValueError("Directory has too many entries")
+            for name in names:
+                mode = os.stat(name, dir_fd=directory_fd, follow_symlinks=False).st_mode
+                if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+                    continue
+                if visited >= MAX_SEARCH_ENTRIES:
+                    truncated = True
+                    break
+                visited += 1
+                file_parts = directory_parts + [name]
+                if stat.S_ISDIR(mode):
+                    if depth < MAX_SEARCH_DEPTH:
+                        pending.append((file_parts, depth + 1))
+                    else:
+                        truncated = True
+                    continue
+                file_fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+                try:
+                    info = os.fstat(file_fd)
+                    if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_FILE_BYTES:
+                        skipped_files += 1
+                        continue
+                    data = os.read(file_fd, MAX_FILE_BYTES + 1)
+                finally:
+                    os.close(file_fd)
+                if len(data) > MAX_FILE_BYTES:
+                    skipped_files += 1
+                    continue
+                try:
+                    content = data.decode("utf-8")
+                except UnicodeDecodeError:
+                    skipped_files += 1
+                    continue
+                scanned_files += 1
+                for number, line in enumerate(content.splitlines(), 1):
+                    position = line.find(query)
+                    if position < 0:
+                        continue
+                    start = max(0, position - 80)
+                    snippet = line[start:start + 240]
+                    match = {"path": "/".join(file_parts), "line": number,
+                             "text": ("..." if start else "") + snippet + ("..." if start + 240 < len(line) else "")}
+                    match_bytes = len(json.dumps(match, ensure_ascii=False).encode("utf-8"))
+                    if result_bytes + match_bytes > 8 * 1024:
+                        truncated = True
+                        break
+                    matches.append(match)
+                    result_bytes += match_bytes
+                    if len(matches) >= MAX_SEARCH_MATCHES:
+                        truncated = True
+                        break
+                if truncated:
+                    break
+        finally:
+            os.close(directory_fd)
+    return json.dumps({"matches": matches, "scanned_files": scanned_files,
+                       "skipped_files": skipped_files, "truncated": truncated}, ensure_ascii=False)
 
 
 def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
