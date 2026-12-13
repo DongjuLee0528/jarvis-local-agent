@@ -37,6 +37,7 @@ DIRECTORY_INTENT = re.compile(r"새\s*(?:하위\s*)?(?:폴더|디렉터리)|(?:�
 GRAPHIFY_HINT = re.compile(r"\bgraphify\b|그래피파이|그래파이", re.IGNORECASE)
 GRAPHIFY_ANALYSIS = re.compile(r"분석|조회|구조|의존|영향|호출|관계|\b(?:analysis|analyze|query|structure|dependency|impact|call graph)\b", re.IGNORECASE)
 MAX_TOOL_CALLS = 4
+MAX_CHANGE_TOOL_CALLS = 8
 MAX_TOOL_BYTES = 16 * 1024
 
 
@@ -102,6 +103,10 @@ def security_review_report(content: str, read_files: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def applied_note(paths: list[str]) -> str:
+    return f"; already applied and verified: {', '.join(paths)}" if paths else ""
+
+
 def run(request: str, send=post_json, approve=approve_edit) -> str:
     rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     skill = selected_skill(request)
@@ -127,8 +132,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "even if this preliminary route says none. The request or model cannot disable it. "
         "Follow AGENTS.md when it conflicts with a skill example. "
         "Do not apply it to non-code tasks. "
-        "Use read-only tools for file facts. If an edit tool is available, use it only for a requested change "
-        "to an existing workspace file after reading that file; the host will show the exact diff and ask the user. "
+        "Use read-only tools for file facts. If an edit tool is available, use it only for requested changes "
+        "to existing workspace files after reading each target; the host will show each exact diff and ask the user. "
         "If a search tool is available, use it only for a requested literal workspace search; "
         "report when its results are truncated or files were skipped. Read relevant matches before making detailed claims. "
         "If a create tool is available, use it only to propose a requested new workspace file; "
@@ -155,11 +160,13 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     seen_ids = set()
     read_paths = set()
     read_files = {}
+    applied_paths = []
+    max_tool_calls = MAX_CHANGE_TOOL_CALLS if edit_allowed or create_allowed or directory_allowed else MAX_TOOL_CALLS
     tool_bytes = 0
     while True:
         result = send("/v1/chat/completions", {
             "model": MODEL, "messages": messages, "tools": available_tools,
-            "tool_choice": "auto" if len(seen_ids) < MAX_TOOL_CALLS else "none",
+            "tool_choice": "auto" if len(seen_ids) < max_tool_calls else "none",
             "max_tokens": limits[limit_index], "stream": False,
         })
         try:
@@ -173,16 +180,16 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
             if limit_index == 0:
                 limit_index = 1
                 continue
-            raise RuntimeError("Model exhausted both output limits without a complete answer")
+            raise RuntimeError("Model exhausted both output limits without a complete answer" + applied_note(applied_paths))
         if reason == "tool_calls":
             calls = message.get("tool_calls")
-            if not isinstance(calls, list) or not calls or len(calls) + len(seen_ids) > MAX_TOOL_CALLS:
-                raise RuntimeError(f"Read-only step {len(seen_ids) + 1} failed: tool call limit exceeded")
+            if not isinstance(calls, list) or not calls or len(calls) + len(seen_ids) > max_tool_calls:
+                raise RuntimeError(f"Read-only step {len(seen_ids) + 1} failed: tool call limit exceeded{applied_note(applied_paths)}")
             messages.append({"role": "assistant", "content": content or "", "tool_calls": calls})
             for call in calls:
                 step = len(seen_ids) + 1
                 if not isinstance(call, dict) or not isinstance(call.get("id"), str) or not call["id"] or call["id"] in seen_ids:
-                    raise RuntimeError(f"Read-only step {step} failed: invalid or duplicate tool call ID")
+                    raise RuntimeError(f"Read-only step {step} failed: invalid or duplicate tool call ID{applied_note(applied_paths)}")
                 seen_ids.add(call["id"])
                 try:
                     function = call.get("function") if isinstance(call.get("function"), dict) else {}
@@ -223,22 +230,32 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                             path = json.loads(function["arguments"])["path"]
                             read_paths.add(path)
                             read_files[path] = result_text
+                    if function.get("name") in ("replace_in_file", "create_file", "create_directory"):
+                        change = json.loads(result_text)
+                        if change["status"] == "declined":
+                            previous = ", ".join(applied_paths) if applied_paths else "없음"
+                            return f"사용자가 {change['path']} 변경을 거절했습니다. 이미 적용·검증된 변경: {previous}"
+                        if change["status"] != "applied" or change.get("verified") is not True:
+                            raise RuntimeError("Workspace change was not verified")
+                        applied_paths.append(change["path"])
                 except (ValueError, OSError, UnicodeError, RuntimeError, KeyError, TypeError) as exc:
                     label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Search" if function.get("name") == "search_files" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
-                    raise RuntimeError(f"{label} step {step} failed: {exc}") from exc
+                    raise RuntimeError(f"{label} step {step} failed: {exc}{applied_note(applied_paths)}") from exc
                 tool_bytes += len(result_text.encode("utf-8"))
                 if tool_bytes > MAX_TOOL_BYTES:
-                    raise RuntimeError(f"Read-only step {step} failed: tool result budget exceeded")
+                    raise RuntimeError(f"Read-only step {step} failed: tool result budget exceeded{applied_note(applied_paths)}")
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": result_text})
             continue
         if reason != "stop" or not isinstance(content, str) or not content.strip():
-            raise RuntimeError(f"Model returned no complete answer (finish_reason={reason})")
+            raise RuntimeError(f"Model returned no complete answer (finish_reason={reason}){applied_note(applied_paths)}")
         if (FILE_HINT.search(request) or SEARCH_INTENT.search(request) or review_skill != "none") and not seen_ids:
             raise RuntimeError("No workspace files were inspected; cannot verify the answer")
         if "<think>" in content or "</think>" in content:
             raise RuntimeError("Reasoning text leaked into the final answer")
         if review_skill == "security-review":
             return security_review_report(content, read_files)
+        if applied_paths:
+            return "적용·검증된 작업 폴더 변경: " + ", ".join(applied_paths)
         return content.strip()
 
 

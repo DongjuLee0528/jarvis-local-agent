@@ -264,7 +264,13 @@ def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
                 os.unlink(temporary, dir_fd=parent_fd)
             except FileNotFoundError:
                 pass
-        return json.dumps({"status": "applied", "path": args["path"]})
+        verified_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            if not stat.S_ISREG(os.fstat(verified_fd).st_mode) or os.read(verified_fd, MAX_FILE_BYTES + 1) != updated_bytes:
+                raise RuntimeError(f"Saved file {args['path']} did not match the approved edit")
+        finally:
+            os.close(verified_fd)
+        return json.dumps({"status": "applied", "path": args["path"], "verified": True})
     finally:
         os.close(parent_fd)
 
@@ -310,7 +316,13 @@ def execute_create_tool(workspace: Path, call: dict, approve) -> str:
             os.link(temporary, parts[-1], src_dir_fd=parent_fd, dst_dir_fd=parent_fd, follow_symlinks=False)
         finally:
             os.unlink(temporary, dir_fd=parent_fd)
-        return json.dumps({"status": "applied", "path": args["path"]})
+        verified_fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent_fd)
+        try:
+            if not stat.S_ISREG(os.fstat(verified_fd).st_mode) or os.read(verified_fd, MAX_FILE_BYTES + 1) != content_bytes:
+                raise RuntimeError(f"Created file {args['path']} did not match the approved content")
+        finally:
+            os.close(verified_fd)
+        return json.dumps({"status": "applied", "path": args["path"], "verified": True})
     finally:
         os.close(parent_fd)
 
@@ -339,6 +351,8 @@ def execute_directory_tool(workspace: Path, call: dict, approve) -> str:
         if not approve(f"Create directory: {args['path']}/\n"):
             return json.dumps({"status": "declined", "path": args["path"]})
         os.mkdir(parts[-1], 0o700, dir_fd=parent_fd)
-        return json.dumps({"status": "applied", "path": args["path"]})
+        if not stat.S_ISDIR(os.stat(parts[-1], dir_fd=parent_fd, follow_symlinks=False).st_mode):
+            raise RuntimeError(f"Created path {args['path']} is not a directory")
+        return json.dumps({"status": "applied", "path": args["path"], "verified": True})
     finally:
         os.close(parent_fd)
