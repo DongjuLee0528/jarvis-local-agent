@@ -1,5 +1,6 @@
 import unittest
 import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -356,7 +357,7 @@ class JarvisTest(unittest.TestCase):
                     self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
                     return {"choices": [{"finish_reason": "stop", "message": {"content": "note.txt 수정 완료"}}]}
                 return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [call]}}]}
-            self.assertEqual(run("작업 폴더의 note.txt를 수정해 줘", send, lambda diff: previews.append(diff) or True), "note.txt 수정 완료")
+            self.assertEqual(run("작업 폴더의 note.txt를 수정해 줘", send, lambda diff: previews.append(diff) or True), "적용·검증된 작업 폴더 변경: note.txt")
             self.assertIn("-old value", previews[0])
             self.assertIn("+new value", previews[0])
             self.assertEqual(target.read_text(encoding="utf-8"), "new value\n")
@@ -392,6 +393,83 @@ class JarvisTest(unittest.TestCase):
             or {"choices": [{"finish_reason": "stop", "message": {"content": "확인했습니다."}}]}
         )), "확인했습니다.")
 
+    def test_two_file_edit_reports_only_verified_changes(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            for name in ("a.py", "b.py"):
+                (workspace / name).write_text("old\n", encoding="utf-8")
+            calls = [
+                ("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}),
+                ("replace_in_file", {"path": "a.py", "old": "old", "new": "new"}),
+                ("replace_in_file", {"path": "b.py", "old": "old", "new": "new"}),
+            ]
+            for approvals, expected in (([True, True], "적용·검증된 작업 폴더 변경: a.py, b.py"),
+                                        ([True, False], "사용자가 b.py 변경을 거절했습니다. 이미 적용·검증된 변경: a.py")):
+                with self.subTest(approvals=approvals):
+                    for name in ("a.py", "b.py"):
+                        (workspace / name).write_text("old\n", encoding="utf-8")
+                    turns = []
+                    previews = []
+                    def send(_, body):
+                        turns.append(body)
+                        self.assertEqual(body["tool_choice"], "auto")
+                        if len(turns) <= len(calls):
+                            name, arguments = calls[len(turns) - 1]
+                            return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                                {"id": str(len(turns)), "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+                            ]}}]}
+                        return {"choices": [{"finish_reason": "stop", "message": {"content": "근거 없이 완료했다고 주장"}}]}
+                    def approve(diff):
+                        previews.append(diff)
+                        return approvals[len(previews) - 1]
+                    self.assertEqual(run("작업 폴더의 a.py와 b.py를 수정해 줘", send, approve), expected)
+                    self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), "new\n")
+                    self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), "new\n" if approvals[1] else "old\n")
+                    self.assertEqual(len(previews), 2)
+
+    def test_edit_checks_saved_bytes_before_reporting_success(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            target = workspace / "a.py"
+            target.write_text("old\n", encoding="utf-8")
+            call = {"type": "function", "function": {"name": "replace_in_file", "arguments":
+                    json.dumps({"path": "a.py", "old": "old", "new": "new"})}}
+            replace = os.replace
+            def corrupt_after_save(*args, **kwargs):
+                replace(*args, **kwargs)
+                target.write_text("other\n", encoding="utf-8")
+            with patch("jarvis_files.os.replace", side_effect=corrupt_after_save), self.assertRaisesRegex(RuntimeError, "did not match"):
+                execute_edit_tool(workspace, call, lambda _: True)
+
+    def test_later_edit_failure_reports_earlier_applied_file(self):
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            for name in ("a.py", "b.py"):
+                (workspace / name).write_text("old\n", encoding="utf-8")
+            calls = [
+                ("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}),
+                ("replace_in_file", {"path": "a.py", "old": "old", "new": "new"}),
+                ("replace_in_file", {"path": "b.py", "old": "missing", "new": "new"}),
+            ]
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                name, arguments = calls[len(turns) - 1]
+                return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                    {"id": str(len(turns)), "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+                ]}}]}
+            with self.assertRaisesRegex(RuntimeError, "already applied and verified: a.py"):
+                run("작업 폴더의 a.py와 b.py를 수정해 줘", send, lambda _: True)
+            self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), "new\n")
+            self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), "old\n")
+
     def test_create_requires_approval_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
             base = Path(root)
@@ -410,7 +488,7 @@ class JarvisTest(unittest.TestCase):
                     ]}}]}
                 self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "hello.py 생성 완료"}}]}
-            self.assertEqual(run("작업 폴더에 새 hello.py 파일을 만들어 줘", send, lambda diff: previews.append(diff) or True), "hello.py 생성 완료")
+            self.assertEqual(run("작업 폴더에 새 hello.py 파일을 만들어 줘", send, lambda diff: previews.append(diff) or True), "적용·검증된 작업 폴더 변경: hello.py")
             self.assertIn("+print('hello')", previews[0])
             self.assertEqual(target.read_text(encoding="utf-8"), "print('hello')\n")
             create = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "hello.py", "content": "different\n"})}}
@@ -458,7 +536,7 @@ class JarvisTest(unittest.TestCase):
                     ]}}]}
                 self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "src 폴더를 만들었습니다."}}]}
-            self.assertEqual(run("작업 폴더에 새 폴더 src를 만들어 줘", send, lambda preview: previews.append(preview) or True), "src 폴더를 만들었습니다.")
+            self.assertEqual(run("작업 폴더에 새 폴더 src를 만들어 줘", send, lambda preview: previews.append(preview) or True), "적용·검증된 작업 폴더 변경: src")
             self.assertEqual(previews, ["Create directory: src/\n"])
             self.assertTrue((workspace / "src").is_dir())
             call = {"type": "function", "function": {"name": "create_directory", "arguments": '{"path":"src/nested"}'}}
