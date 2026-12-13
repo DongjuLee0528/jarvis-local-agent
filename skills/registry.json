@@ -43,7 +43,7 @@
       "path": "skills/approved/security-review/SKILL.md",
       "source": "skills/approved/security-review/SOURCE.md",
       "license": "licenses/ai-agent-config-LICENSE",
-      "sha256": "fbbf58bafa97d228c6e52402f823426d0ba8c738f761722fd60e2a382ae1bcc8",
+      "sha256": "b977bc94ff206a04f7a2e73222abe50af0304c860636b933515ff9f59f566307",
       "allowed_tools": []
     },
     {
