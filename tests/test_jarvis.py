@@ -7,6 +7,7 @@ from unittest.mock import patch
 from jarvis import output_limits, run, selected_skill, selected_review_skill
 from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
+from jarvis_registry import REGISTRY_PATH, load_approved_skill, load_registry
 
 
 class JarvisTest(unittest.TestCase):
@@ -161,16 +162,17 @@ class JarvisTest(unittest.TestCase):
     def test_skill_selection_and_fail_closed(self):
         self.assertEqual(selected_skill("포니테일 쓰지 말고 코드 작성해 줘"), "ponytail")
         self.assertEqual(selected_skill("작업 폴더 목록 확인"), "none")
-        with patch("jarvis.PONYTAIL_PATH", Path("/missing/ponytail/SKILL.md")):
-            with self.assertRaisesRegex(RuntimeError, "Ponytail skill unavailable"):
+        with patch("jarvis_registry.REGISTRY_PATH", Path("/missing/registry.json")):
+            with self.assertRaisesRegex(RuntimeError, "Skill registry unavailable"):
                 run("함수를 고쳐 줘", lambda *_: self.fail("Model must not be called"))
-            with self.assertRaisesRegex(RuntimeError, "Ponytail skill unavailable"):
+            with self.assertRaisesRegex(RuntimeError, "Skill registry unavailable"):
                 run("안녕하세요", lambda *_: self.fail("Model must not be called"))
         with tempfile.TemporaryDirectory() as root:
-            skill = Path(root) / "SKILL.md"
-            skill.write_text("tampered", encoding="utf-8")
-            skill.with_name("LICENSE").write_text("MIT", encoding="utf-8")
-            with patch("jarvis.PONYTAIL_PATH", skill), self.assertRaisesRegex(RuntimeError, "verification failed"):
+            registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+            next(entry for entry in registry["skills"] if entry["name"] == "ponytail")["sha256"] = "0" * 64
+            manifest = Path(root) / "registry.json"
+            manifest.write_text(json.dumps(registry), encoding="utf-8")
+            with patch("jarvis_registry.REGISTRY_PATH", manifest), self.assertRaisesRegex(RuntimeError, "ponytail skill verification failed"):
                 run("코드 리뷰", lambda *_: self.fail("Model must not be called"))
         def send(_, body):
             self.assertIn("# Ponytail", body["messages"][0]["content"])
@@ -202,9 +204,10 @@ class JarvisTest(unittest.TestCase):
                 self.assertEqual(body["messages"][-1]["content"], "GET /items -> 200")
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "api.txt: GET /items -> 200"}}]}
             self.assertEqual(run(request, send), "api.txt: GET /items -> 200")
-        with patch("jarvis.API_REVIEW_LICENSE", Path("/missing/LICENSE")):
-            with self.assertRaisesRegex(RuntimeError, "api-contract-review skill verification failed"):
-                run(request, lambda *_: self.fail("Model must not be called"))
+        registry = load_registry()
+        missing_license = {**registry, "api-contract-review": {**registry["api-contract-review"], "license": "licenses/missing-LICENSE"}}
+        with patch("jarvis.load_registry", return_value=missing_license), self.assertRaisesRegex(RuntimeError, "api-contract-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_software_debugging_skill_routes_only_diagnosis(self):
         request = "작업 폴더의 로그를 읽고 런타임 오류 원인을 진단해 줘"
@@ -233,9 +236,25 @@ class JarvisTest(unittest.TestCase):
                 self.assertEqual(body["messages"][-1]["content"], "ValueError: invalid id")
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "error.log: ValueError"}}]}
             self.assertEqual(run(request, send), "error.log: ValueError")
-        with patch("jarvis.DEBUG_PATH", Path("/missing/software-debugging/SKILL.md")):
+        registry = load_registry()
+        missing_debug = {**registry, "software-debugging": {**registry["software-debugging"], "path": "skills/approved/software-debugging/missing.md"}}
+        with patch("jarvis.load_registry", return_value=missing_debug):
             with self.assertRaisesRegex(RuntimeError, "software-debugging skill unavailable"):
                 run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_registry_blocks_inactive_or_unauthorized_skills(self):
+        registry = load_registry()
+        self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify"})
+        for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
+            with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
+                load_approved_skill(registry, name)
+        graphify = {**registry["graphify"], "allowed_tools": ["graphify_query", "run_shell"]}
+        with self.assertRaisesRegex(RuntimeError, "tool grant mismatch"):
+            load_approved_skill({**registry, "graphify": graphify}, "graphify")
+        quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
+        with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
+            load_approved_skill({**registry, "graphify": quarantined}, "graphify")
 
     def test_retries_only_incomplete_output(self):
         limits = []

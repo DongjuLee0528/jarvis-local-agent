@@ -1,0 +1,131 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "name": "ponytail",
+      "status": "approved",
+      "path": "skills/third_party/ponytail/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509",
+      "allowed_tools": []
+    },
+    {
+      "name": "api-contract-review",
+      "status": "approved",
+      "path": "skills/approved/api-contract-review/SKILL.md",
+      "source": "skills/approved/api-contract-review/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "04e5884253634e748cd483167113e56f191ab5a243a3b8d3e21e861617516c41",
+      "allowed_tools": []
+    },
+    {
+      "name": "software-debugging",
+      "status": "approved",
+      "path": "skills/approved/software-debugging/SKILL.md",
+      "source": "skills/approved/software-debugging/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "edc9099beab9dbbc34f613f64e8157fc5443b85625bf5680b90fc09b8f884276",
+      "allowed_tools": []
+    },
+    {
+      "name": "graphify",
+      "status": "approved",
+      "path": "skills/approved/graphify/SKILL.md",
+      "source": "skills/approved/graphify/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "e33cba4436b8a9415f09fbfaa7ec6544891d2ac024f92e326d4de751b02f4a2c",
+      "allowed_tools": ["graphify_query"]
+    },
+    {
+      "name": "frontend-design",
+      "status": "reference",
+      "path": "skills/third_party/frontend-design/SKILL.md",
+      "source": "skills/third_party/frontend-design/SOURCE.md",
+      "license": "skills/third_party/frontend-design/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "claudex-loop",
+      "status": "reference",
+      "path": "skills/third_party/claudex-loop/skills/claudex-loop/SKILL.md",
+      "source": "skills/third_party/claudex-loop/SOURCE.md",
+      "license": "skills/third_party/claudex-loop/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "codex-build",
+      "status": "reference",
+      "path": "skills/third_party/claudex-loop/skills/codex-build/SKILL.md",
+      "source": "skills/third_party/claudex-loop/SOURCE.md",
+      "license": "skills/third_party/claudex-loop/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "codex-review",
+      "status": "reference",
+      "path": "skills/third_party/claudex-loop/skills/codex-review/SKILL.md",
+      "source": "skills/third_party/claudex-loop/SOURCE.md",
+      "license": "skills/third_party/claudex-loop/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ponytail-audit",
+      "status": "reference",
+      "path": "skills/third_party/ponytail/skills/ponytail-audit/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ponytail-debt",
+      "status": "reference",
+      "path": "skills/third_party/ponytail/skills/ponytail-debt/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ponytail-gain",
+      "status": "reference",
+      "path": "skills/third_party/ponytail/skills/ponytail-gain/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ponytail-help",
+      "status": "reference",
+      "path": "skills/third_party/ponytail/skills/ponytail-help/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ponytail-review",
+      "status": "reference",
+      "path": "skills/third_party/ponytail/skills/ponytail-review/SKILL.md",
+      "source": "skills/third_party/ponytail/SOURCE.md",
+      "license": "skills/third_party/ponytail/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "hwp-hwpx-documents",
+      "status": "proposed",
+      "path": "skills/proposed/hwp-hwpx-documents/SKILL.md",
+      "source": "skills/proposed/hwp-hwpx-documents/SOURCE.md",
+      "license": "LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    }
+  ]
+}

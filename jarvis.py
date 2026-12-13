@@ -1,4 +1,3 @@
-import hashlib
 import json
 import re
 import sys
@@ -7,17 +6,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from jarvis_files import CREATE_TOOL, DIRECTORY_TOOL, EDIT_TOOL, SEARCH_TOOL, TOOLS, execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import GRAPHIFY_TOOL, execute_graphify_query, graph_available
+from jarvis_registry import load_approved_skill, load_registry
 
 ROOT = Path(__file__).resolve().parent
-PONYTAIL_PATH = ROOT / "skills/third_party/ponytail/SKILL.md"
-PONYTAIL_SHA256 = "9badd22a32e19cb884e46dfa8d3aae82bb81dfa5484105b8b4f0262df823a509"
-API_REVIEW_PATH = ROOT / "skills/approved/api-contract-review/SKILL.md"
-API_REVIEW_SHA256 = "04e5884253634e748cd483167113e56f191ab5a243a3b8d3e21e861617516c41"
-API_REVIEW_LICENSE = ROOT / "licenses/ai-agent-config-LICENSE"
-DEBUG_PATH = ROOT / "skills/approved/software-debugging/SKILL.md"
-DEBUG_SHA256 = "edc9099beab9dbbc34f613f64e8157fc5443b85625bf5680b90fc09b8f884276"
-GRAPHIFY_PATH = ROOT / "skills/approved/graphify/SKILL.md"
-GRAPHIFY_SHA256 = "e33cba4436b8a9415f09fbfaa7ec6544891d2ac024f92e326d4de751b02f4a2c"
 MODEL = "models/Qwen3.6-27B-UD-Q8_K_XL.gguf"
 URL = "http://127.0.0.1:8080"
 CODE_HINT = re.compile(
@@ -59,20 +50,6 @@ def selected_review_skill(request: str) -> str:
     return "none"
 
 
-def load_skill(path: Path, digest: str, license_path: Path, name: str) -> str:
-    try:
-        data = path.read_bytes()
-        if hashlib.sha256(data).hexdigest() != digest or not license_path.is_file():
-            raise RuntimeError(f"{name} skill verification failed")
-        return data.decode("utf-8")
-    except (OSError, UnicodeError) as exc:
-        raise RuntimeError(f"{name} skill unavailable: {exc}") from exc
-
-
-def load_ponytail() -> str:
-    return load_skill(PONYTAIL_PATH, PONYTAIL_SHA256, PONYTAIL_PATH.with_name("LICENSE"), "Ponytail")
-
-
 def output_limits(request: str) -> tuple[int, int]:
     return (4096, 6144) if selected_skill(request) == "ponytail" else (2048, 4096)
 
@@ -99,13 +76,10 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
     skill = selected_skill(request)
     review_skill = selected_review_skill(request)
-    ponytail = load_ponytail()
-    approved = {
-        "api-contract-review": (API_REVIEW_PATH, API_REVIEW_SHA256, API_REVIEW_LICENSE),
-        "software-debugging": (DEBUG_PATH, DEBUG_SHA256, API_REVIEW_LICENSE),
-        "graphify": (GRAPHIFY_PATH, GRAPHIFY_SHA256, API_REVIEW_LICENSE),
-    }
-    review_text = load_skill(*approved[review_skill], review_skill) if review_skill != "none" else ""
+    registry = load_registry()
+    ponytail = load_approved_skill(registry, "ponytail")
+    review_text = load_approved_skill(registry, review_skill) if review_skill != "none" else ""
+    graphify_allowed = review_skill == "graphify" and "graphify_query" in registry[review_skill]["allowed_tools"]
     workspace = ROOT / "workspace"
     workspace.mkdir(exist_ok=True)
     if review_skill == "graphify" and not graph_available(workspace):
@@ -115,7 +89,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     directory_allowed = bool(DIRECTORY_INTENT.search(request)) and review_skill == "none"
     search_allowed = bool(SEARCH_INTENT.search(request))
     read_tools = TOOLS + ([SEARCH_TOOL] if search_allowed else [])
-    available_tools = read_tools + [GRAPHIFY_TOOL] if review_skill == "graphify" else read_tools + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else []) + ([DIRECTORY_TOOL] if directory_allowed else [])
+    available_tools = read_tools + [GRAPHIFY_TOOL] if graphify_allowed else read_tools + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else []) + ([DIRECTORY_TOOL] if directory_allowed else [])
     system = (
         f"Follow the project rules below. Preliminary skill route: {skill}. "
         f"Approved analysis skill: {review_skill}. "
@@ -204,7 +178,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                             raise ValueError("Search tool is not available for this request")
                         result_text = execute_search_tool(workspace, call)
                     elif function.get("name") == "graphify_query":
-                        if review_skill != "graphify":
+                        if not graphify_allowed:
                             raise ValueError("Graphify tool is not available for this request")
                         result_text = execute_graphify_query(workspace, call)
                     else:
