@@ -273,20 +273,48 @@ class JarvisTest(unittest.TestCase):
                 turns.append(body)
                 self.assertIn("# Security Review", body["messages"][0]["content"])
                 self.assertIn("does not activate Strix", body["messages"][0]["content"])
-                self.assertIn("unverified public reachability", body["messages"][0]["content"])
-                self.assertIn("put them under limitations", body["messages"][0]["content"])
+                self.assertIn("final assistant content must be ONLY a JSON object", body["messages"][0]["content"])
+                self.assertIn("not a vulnerability verdict", body["messages"][0]["content"])
                 self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
                 if len(turns) == 1:
                     return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
                         {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"api.py"}'}}
                     ]}}]}
                 self.assertIn("get_item", body["messages"][-1]["content"])
-                return {"choices": [{"finish_reason": "stop", "message": {"content": "api.py를 정적으로 검토했으며 전체 보안 검증은 미완료입니다."}}]}
-            self.assertIn("api.py", run(request, send))
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "api.py", "quote": "return item_id"}],
+                })}}]}
+            answer = run(request, send)
+            self.assertIn("api.py", answer)
+            self.assertIn("취약점 판정 전", answer)
+            self.assertIn("상위 인증 제어", answer)
         registry = load_registry()
         tampered = {**registry, "security-review": {**registry["security-review"], "sha256": "0" * 64}}
         with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "security-review skill verification failed"):
             run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_security_review_rejects_unread_or_fabricated_evidence(self):
+        request = "API 코드 보안 검토해 줘"
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "api.py").write_text("return item_id\n", encoding="utf-8")
+            for path, quote in (("api.py", "public endpoint"), ("other.py", "return item_id")):
+                with self.subTest(path=path, quote=quote):
+                    turns = []
+                    def send(_, body):
+                        turns.append(body)
+                        if len(turns) == 1:
+                            return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                                {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"api.py"}'}}
+                            ]}}]}
+                        return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                            "evidence": [{"path": path, "quote": quote}],
+                        })}}]}
+                    with self.assertRaisesRegex(RuntimeError, "evidence that was not read"):
+                        run(request, send)
 
     def test_retries_only_incomplete_output(self):
         limits = []

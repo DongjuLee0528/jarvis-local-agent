@@ -206,7 +206,9 @@ Do not stop after finding the first vulnerability. Continue across applicable do
 
 # 13. Verdict
 
-Return exactly one:
+These verdict definitions apply only to a later, separately verified review. The current JARVIS host output is evidence collection and must not include a verdict.
+
+In that later review, return exactly one:
 
 - **PASS** — no material issue found and meaningful verification completed.
 - **PASS WITH RISKS** — no confirmed blocking issue, but meaningful areas remain unverified.
@@ -233,8 +235,4 @@ Remediation is a separate JARVIS request. This review does not grant edit permis
 
 # 15. Final Report
 
-The final report must be written in Korean.
-
-Include: reviewed scope, attack surface summary, confirmed findings, confidence, severity, evidence, affected components, exploit path, impact, verification limitations, recommended remediation direction, and whether implementation is required.
-
-After the final report, stop. Do not modify anything and do not perform further security testing unless the user explicitly approves the next action.
+For this JARVIS host, return only the exact source excerpts requested by the host's JSON evidence contract. The host checks each excerpt against a file actually read and presents the result as preliminary evidence collection. Do not put findings, severity, confidence, deployment assumptions, or a verdict in this response. A human must review the code path and environment before making those judgments.
