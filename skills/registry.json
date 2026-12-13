@@ -38,6 +38,15 @@
       "allowed_tools": ["graphify_query"]
     },
     {
+      "name": "security-review",
+      "status": "approved",
+      "path": "skills/approved/security-review/SKILL.md",
+      "source": "skills/approved/security-review/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "fbbf58bafa97d228c6e52402f823426d0ba8c738f761722fd60e2a382ae1bcc8",
+      "allowed_tools": []
+    },
+    {
       "name": "frontend-design",
       "status": "reference",
       "path": "skills/third_party/frontend-design/SKILL.md",

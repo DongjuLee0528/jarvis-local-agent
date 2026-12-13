@@ -245,7 +245,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review"})
         for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -255,6 +255,38 @@ class JarvisTest(unittest.TestCase):
         quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
         with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
             load_approved_skill({**registry, "graphify": quarantined}, "graphify")
+
+    def test_security_review_routes_to_static_workspace_inspection(self):
+        request = "작업 폴더의 API 코드를 보안 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "security-review")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("API 보안 문제를 수정해 줘"), "none")
+        self.assertEqual(selected_review_skill("펌웨어 보안 검토해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "api.py").write_text("def get_item(item_id):\n    return item_id\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Security Review", body["messages"][0]["content"])
+                self.assertIn("does not activate Strix", body["messages"][0]["content"])
+                self.assertIn("unverified public reachability", body["messages"][0]["content"])
+                self.assertIn("put them under limitations", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"api.py"}'}}
+                    ]}}]}
+                self.assertIn("get_item", body["messages"][-1]["content"])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "api.py를 정적으로 검토했으며 전체 보안 검증은 미완료입니다."}}]}
+            self.assertIn("api.py", run(request, send))
+        registry = load_registry()
+        tampered = {**registry, "security-review": {**registry["security-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "security-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_retries_only_incomplete_output(self):
         limits = []

@@ -9,6 +9,7 @@ HOST_GRANTS = {
     "api-contract-review": [],
     "software-debugging": [],
     "graphify": ["graphify_query"],
+    "security-review": [],
 }
 FIELDS = {"name", "status", "path", "source", "license", "sha256", "allowed_tools"}
 
