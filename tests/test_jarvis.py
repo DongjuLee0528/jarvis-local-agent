@@ -400,17 +400,17 @@ class JarvisTest(unittest.TestCase):
             workspace = base / "workspace"
             workspace.mkdir()
             for name in ("a.py", "b.py"):
-                (workspace / name).write_text("old\n", encoding="utf-8")
+                (workspace / name).write_text('value = "old"\n', encoding="utf-8")
             calls = [
                 ("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}),
                 ("replace_in_file", {"path": "a.py", "old": "old", "new": "new"}),
                 ("replace_in_file", {"path": "b.py", "old": "old", "new": "new"}),
             ]
-            for approvals, expected in (([True, True], "적용·검증된 작업 폴더 변경: a.py, b.py"),
-                                        ([True, False], "사용자가 b.py 변경을 거절했습니다. 이미 적용·검증된 변경: a.py")):
+            for approvals, expected in (([True, True], "적용·검증된 작업 폴더 변경: a.py, b.py; Python 문법 통과: a.py, b.py"),
+                                        ([True, False], "사용자가 b.py 변경을 거절했습니다. 이미 적용·검증된 변경: a.py; Python 문법 통과: a.py")):
                 with self.subTest(approvals=approvals):
                     for name in ("a.py", "b.py"):
-                        (workspace / name).write_text("old\n", encoding="utf-8")
+                        (workspace / name).write_text('value = "old"\n', encoding="utf-8")
                     turns = []
                     previews = []
                     def send(_, body):
@@ -426,24 +426,59 @@ class JarvisTest(unittest.TestCase):
                         previews.append(diff)
                         return approvals[len(previews) - 1]
                     self.assertEqual(run("작업 폴더의 a.py와 b.py를 수정해 줘", send, approve), expected)
-                    self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), "new\n")
-                    self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), "new\n" if approvals[1] else "old\n")
+                    self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), 'value = "new"\n')
+                    self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), 'value = "new"\n' if approvals[1] else 'value = "old"\n')
                     self.assertEqual(len(previews), 2)
 
     def test_edit_checks_saved_bytes_before_reporting_success(self):
         with tempfile.TemporaryDirectory() as root:
             workspace = Path(root) / "workspace"
             workspace.mkdir()
-            target = workspace / "a.py"
+            target = workspace / "a.txt"
             target.write_text("old\n", encoding="utf-8")
             call = {"type": "function", "function": {"name": "replace_in_file", "arguments":
-                    json.dumps({"path": "a.py", "old": "old", "new": "new"})}}
+                    json.dumps({"path": "a.txt", "old": "old", "new": "new"})}}
             replace = os.replace
             def corrupt_after_save(*args, **kwargs):
                 replace(*args, **kwargs)
                 target.write_text("other\n", encoding="utf-8")
             with patch("jarvis_files.os.replace", side_effect=corrupt_after_save), self.assertRaisesRegex(RuntimeError, "did not match"):
                 execute_edit_tool(workspace, call, lambda _: True)
+
+    def test_invalid_python_is_rejected_before_approval(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            existing = workspace / "existing.py"
+            existing.write_text("value = 1\n", encoding="utf-8")
+            edit = {"type": "function", "function": {"name": "replace_in_file", "arguments":
+                    json.dumps({"path": "existing.py", "old": "1", "new": "("})}}
+            create = {"type": "function", "function": {"name": "create_file", "arguments":
+                      json.dumps({"path": "new.py", "content": "def broken(:\n"})}}
+            invalid_semantics = {"type": "function", "function": {"name": "create_file", "arguments":
+                                 json.dumps({"path": "outside.py", "content": "return 1\n"})}}
+            for call, path in ((edit, existing), (create, workspace / "new.py"),
+                               (invalid_semantics, workspace / "outside.py")):
+                with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Invalid Python syntax.*line 1"):
+                    if call["function"]["name"] == "replace_in_file":
+                        execute_edit_tool(workspace, call, lambda _: self.fail("Invalid Python edit reached approval"))
+                    else:
+                        execute_create_tool(workspace, call, lambda _: self.fail("Invalid Python file reached approval"))
+            self.assertEqual(existing.read_text(encoding="utf-8"), "value = 1\n")
+            self.assertFalse((workspace / "new.py").exists())
+            self.assertFalse((workspace / "outside.py").exists())
+
+    def test_python_validation_does_not_execute_file(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            marker = workspace / "executed.txt"
+            content = f"from pathlib import Path\nPath({str(marker)!r}).write_text('ran')\n"
+            call = {"type": "function", "function": {"name": "create_file", "arguments":
+                    json.dumps({"path": "safe.py", "content": content})}}
+            result = json.loads(execute_create_tool(workspace, call, lambda _: True))
+            self.assertTrue(result["python_syntax_checked"])
+            self.assertFalse(marker.exists())
 
     def test_later_edit_failure_reports_earlier_applied_file(self):
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
@@ -452,7 +487,7 @@ class JarvisTest(unittest.TestCase):
             workspace = base / "workspace"
             workspace.mkdir()
             for name in ("a.py", "b.py"):
-                (workspace / name).write_text("old\n", encoding="utf-8")
+                (workspace / name).write_text('value = "old"\n', encoding="utf-8")
             calls = [
                 ("read_file", {"path": "a.py"}), ("read_file", {"path": "b.py"}),
                 ("replace_in_file", {"path": "a.py", "old": "old", "new": "new"}),
@@ -467,8 +502,8 @@ class JarvisTest(unittest.TestCase):
                 ]}}]}
             with self.assertRaisesRegex(RuntimeError, "already applied and verified: a.py"):
                 run("작업 폴더의 a.py와 b.py를 수정해 줘", send, lambda _: True)
-            self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), "new\n")
-            self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), "old\n")
+            self.assertEqual((workspace / "a.py").read_text(encoding="utf-8"), 'value = "new"\n')
+            self.assertEqual((workspace / "b.py").read_text(encoding="utf-8"), 'value = "old"\n')
 
     def test_create_requires_approval_and_never_overwrites(self):
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
@@ -488,7 +523,7 @@ class JarvisTest(unittest.TestCase):
                     ]}}]}
                 self.assertEqual(json.loads(body["messages"][-1]["content"])["status"], "applied")
                 return {"choices": [{"finish_reason": "stop", "message": {"content": "hello.py 생성 완료"}}]}
-            self.assertEqual(run("작업 폴더에 새 hello.py 파일을 만들어 줘", send, lambda diff: previews.append(diff) or True), "적용·검증된 작업 폴더 변경: hello.py")
+            self.assertEqual(run("작업 폴더에 새 hello.py 파일을 만들어 줘", send, lambda diff: previews.append(diff) or True), "적용·검증된 작업 폴더 변경: hello.py; Python 문법 통과: hello.py")
             self.assertIn("+print('hello')", previews[0])
             self.assertEqual(target.read_text(encoding="utf-8"), "print('hello')\n")
             create = {"type": "function", "function": {"name": "create_file", "arguments": json.dumps({"path": "hello.py", "content": "different\n"})}}
