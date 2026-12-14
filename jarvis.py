@@ -161,6 +161,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     read_paths = set()
     read_files = {}
     applied_paths = []
+    syntax_checked_paths = []
     max_tool_calls = MAX_CHANGE_TOOL_CALLS if edit_allowed or create_allowed or directory_allowed else MAX_TOOL_CALLS
     tool_bytes = 0
     while True:
@@ -234,10 +235,13 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         change = json.loads(result_text)
                         if change["status"] == "declined":
                             previous = ", ".join(applied_paths) if applied_paths else "없음"
-                            return f"사용자가 {change['path']} 변경을 거절했습니다. 이미 적용·검증된 변경: {previous}"
+                            checked = f"; Python 문법 통과: {', '.join(syntax_checked_paths)}" if syntax_checked_paths else ""
+                            return f"사용자가 {change['path']} 변경을 거절했습니다. 이미 적용·검증된 변경: {previous}{checked}"
                         if change["status"] != "applied" or change.get("verified") is not True:
                             raise RuntimeError("Workspace change was not verified")
                         applied_paths.append(change["path"])
+                        if change.get("python_syntax_checked") is True:
+                            syntax_checked_paths.append(change["path"])
                 except (ValueError, OSError, UnicodeError, RuntimeError, KeyError, TypeError) as exc:
                     label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Search" if function.get("name") == "search_files" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
                     raise RuntimeError(f"{label} step {step} failed: {exc}{applied_note(applied_paths)}") from exc
@@ -255,7 +259,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         if review_skill == "security-review":
             return security_review_report(content, read_files)
         if applied_paths:
-            return "적용·검증된 작업 폴더 변경: " + ", ".join(applied_paths)
+            checked = f"; Python 문법 통과: {', '.join(syntax_checked_paths)}" if syntax_checked_paths else ""
+            return "적용·검증된 작업 폴더 변경: " + ", ".join(applied_paths) + checked
         return content.strip()
 
 
