@@ -1,6 +1,7 @@
 import unittest
 import json
 import os
+import signal
 import subprocess
 import tempfile
 from pathlib import Path
@@ -9,6 +10,7 @@ from jarvis import output_limits, run, selected_skill, selected_review_skill
 from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
 from jarvis_registry import REGISTRY_PATH, load_approved_skill, load_registry
+from jarvis_tests import copy_test_workspace, execute_python_tests, run_sandboxed_unittest
 
 
 class JarvisTest(unittest.TestCase):
@@ -159,6 +161,78 @@ class JarvisTest(unittest.TestCase):
     def test_budget_selection(self):
         self.assertEqual(output_limits("파이썬 함수를 작성해 줘"), (4096, 6144))
         self.assertEqual(output_limits("안녕하세요"), (2048, 4096))
+
+    def test_python_tests_require_explicit_request_and_report_host_result(self):
+        request = "작업 폴더의 Python 테스트를 실행해 줘"
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_skill("run tests"), "ponytail")
+        turns = []
+        def send(_, body):
+            turns.append(body)
+            self.assertEqual([tool["function"]["name"] for tool in body["tools"]],
+                             ["list_files", "read_file", "run_python_tests"])
+            if len(turns) == 1:
+                return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                    {"id": "test", "type": "function", "function": {"name": "run_python_tests", "arguments": '{"path":"."}'}}
+                ]}}]}
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "모델이 다른 결과를 주장합니다."}}]}
+        result = json.dumps({"status": "failed", "path": ".", "files": 2,
+                             "output": "Ran 1 test: FAILED", "truncated": False})
+        with patch("jarvis.execute_python_tests", return_value=result):
+            answer = run(request, send)
+            self.assertIn("격리된 Python 테스트 실패", answer)
+            self.assertNotIn("모델이 다른 결과", answer)
+        review_request = "API 보안 검토하고 테스트 실행해 줘"
+        self.assertEqual(selected_review_skill(review_request), "security-review")
+        def review_send(_, body):
+            self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "완료"}}]}
+        with self.assertRaisesRegex(RuntimeError, "No workspace files were inspected"):
+            run(review_request, review_send)
+
+    def test_python_test_copy_stays_inside_visible_workspace(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root) / "workspace"
+            workspace.mkdir()
+            (workspace / "tests").mkdir()
+            (workspace / "tests" / "test_sample.py").write_text("import unittest\n", encoding="utf-8")
+            (workspace / ".env").write_text("hidden", encoding="utf-8")
+            (workspace / "linked.py").symlink_to(Path(root) / "outside.py")
+            target = Path(root) / "copy"
+            target.mkdir()
+            self.assertEqual(copy_test_workspace(workspace, ".", target), 1)
+            self.assertFalse((target / ".env").exists())
+            self.assertFalse((target / "linked.py").exists())
+            with self.assertRaisesRegex(ValueError, "visible workspace"):
+                copy_test_workspace(workspace, "../", target)
+            call = {"type": "function", "function": {"name": "run_python_tests", "arguments": '{"path":"."}'}}
+            self.assertEqual(json.loads(execute_python_tests(target, call, lambda _: False))["status"], "declined")
+            tests_call = {"type": "function", "function": {"name": "run_python_tests", "arguments": '{"path":"tests"}'}}
+            self.assertEqual(json.loads(execute_python_tests(target, tests_call, lambda _: False))["path"], ".")
+            with patch("jarvis_tests.run_sandboxed_unittest", return_value=(0, "startup only", False, False)):
+                with self.assertRaisesRegex(RuntimeError, "did not complete"):
+                    execute_python_tests(target, call, lambda _: True)
+
+    def test_python_test_timeout_after_output_closes(self):
+        read_fd, write_fd = os.pipe()
+        os.close(write_fd)
+        class ClosingProcess:
+            pid = 12345
+            returncode = None
+            stdout = os.fdopen(read_fd, "rb")
+            def wait(self, timeout=None):
+                if timeout is not None:
+                    raise subprocess.TimeoutExpired("test", timeout)
+                self.returncode = -9
+                return -9
+            def poll(self):
+                return self.returncode
+        process = ClosingProcess()
+        with patch("jarvis_tests.subprocess.Popen", return_value=process), \
+             patch("jarvis_tests.os.killpg") as kill:
+            _, _, _, timed_out = run_sandboxed_unittest(Path("/private/tmp"))
+        self.assertTrue(timed_out)
+        kill.assert_called_once_with(process.pid, signal.SIGKILL)
 
     def test_skill_selection_and_fail_closed(self):
         self.assertEqual(selected_skill("포니테일 쓰지 말고 코드 작성해 줘"), "ponytail")
