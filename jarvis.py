@@ -7,15 +7,16 @@ from urllib.request import Request, urlopen
 from jarvis_files import CREATE_TOOL, DIRECTORY_TOOL, EDIT_TOOL, SEARCH_TOOL, TOOLS, execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
 from jarvis_graphify import GRAPHIFY_TOOL, execute_graphify_query, graph_available
 from jarvis_registry import load_approved_skill, load_registry
+from jarvis_tests import TEST_TOOL, execute_python_tests
 
 ROOT = Path(__file__).resolve().parent
 MODEL = "models/Qwen3.6-27B-UD-Q8_K_XL.gguf"
 URL = "http://127.0.0.1:8080"
 CODE_HINT = re.compile(
     r"코드|코딩|버그|함수|리팩터|구현|개발|파이썬|프로그래밍|설계|에이전트|스킬|"
-    r"오류|고쳐|수정|작성|리뷰|의존성|포니테일|\.(?:py|js|ts|tsx|jsx|go|rs|java|c|cpp|swift|rb|sh|sql)\b|"
+    r"오류|고쳐|수정|작성|리뷰|의존성|포니테일|테스트|\.(?:py|js|ts|tsx|jsx|go|rs|java|c|cpp|swift|rb|sh|sql)\b|"
     r"\b(?:code|coding|bug|function|refactor|implement|python|javascript|typescript|"
-    r"debug|fix|review|design|dependency|ponytail)\b",
+    r"debug|fix|review|design|dependency|ponytail|test|tests)\b",
     re.IGNORECASE,
 )
 FILE_HINT = re.compile(r"작업 폴더|workspace/|파일 목록|파일 내용|파일을 읽|폴더에서|폴더의|list_files|read_file", re.IGNORECASE)
@@ -36,6 +37,7 @@ CREATE_INTENT = re.compile(r"새.{0,20}파일|파일.{0,20}(?:만들|생성|작�
 DIRECTORY_INTENT = re.compile(r"새\s*(?:하위\s*)?(?:폴더|디렉터리)|(?:폴더|디렉터리)(?:를|을|\s)*(?:만들|생성)|\b(?:create|add|make)\b.{0,40}\b(?:directory|folder)\b", re.IGNORECASE)
 GRAPHIFY_HINT = re.compile(r"\bgraphify\b|그래피파이|그래파이", re.IGNORECASE)
 GRAPHIFY_ANALYSIS = re.compile(r"분석|조회|구조|의존|영향|호출|관계|\b(?:analysis|analyze|query|structure|dependency|impact|call graph)\b", re.IGNORECASE)
+TEST_INTENT = re.compile(r"테스트.{0,20}(?:실행|돌려|돌리|해\s*줘)|(?:실행|돌려|돌리).{0,20}테스트|\brun\s+(?:the\s+)?tests?\b", re.IGNORECASE)
 MAX_TOOL_CALLS = 4
 MAX_CHANGE_TOOL_CALLS = 8
 MAX_TOOL_BYTES = 16 * 1024
@@ -76,7 +78,7 @@ def post_json(path: str, payload: dict | None = None) -> dict:
 def approve_edit(diff: str) -> bool:
     print(diff, file=sys.stderr)
     try:
-        return input("Apply this workspace change? [y/N] ").strip().lower() == "y"
+        return input("Approve this workspace action? [y/N] ").strip().lower() == "y"
     except EOFError:
         return False
 
@@ -122,9 +124,12 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     edit_allowed = bool(EDIT_INTENT.search(request)) and review_skill == "none"
     create_allowed = bool(CREATE_INTENT.search(request)) and review_skill == "none"
     directory_allowed = bool(DIRECTORY_INTENT.search(request)) and review_skill == "none"
+    test_allowed = bool(TEST_INTENT.search(request)) and review_skill == "none"
     search_allowed = bool(SEARCH_INTENT.search(request))
     read_tools = TOOLS + ([SEARCH_TOOL] if search_allowed else [])
     available_tools = read_tools + [GRAPHIFY_TOOL] if graphify_allowed else read_tools + ([EDIT_TOOL] if edit_allowed else []) + ([CREATE_TOOL] if create_allowed else []) + ([DIRECTORY_TOOL] if directory_allowed else [])
+    if test_allowed:
+        available_tools.append(TEST_TOOL)
     system = (
         f"Follow the project rules below. Preliminary skill route: {skill}. "
         f"Approved analysis skill: {review_skill}. "
@@ -140,6 +145,9 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "the host will show its full content and ask the user. Never overwrite an existing path. "
         "If a directory tool is available, use it only for a requested new workspace directory; "
         "the host will show its path and ask the user. The parent directory must already exist. "
+        "If the Python test tool is available, use it only for an explicit test request on a workspace directory "
+        "with tests/test*.py files. It runs a fixed unittest command in a temporary macOS sandbox after user approval. "
+        "Run it after requested edits when validating their final state. Never claim tests passed unless the tool reports passed. "
         "For workspace questions, inspect the relevant files before answering, name the paths you used, "
         "and say when a fact could not be verified. "
         "An approved analysis skill remains read-only and cannot activate other skills or tools. "
@@ -162,6 +170,8 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     read_files = {}
     applied_paths = []
     syntax_checked_paths = []
+    test_result = None
+    test_version = 0
     max_tool_calls = MAX_CHANGE_TOOL_CALLS if edit_allowed or create_allowed or directory_allowed else MAX_TOOL_CALLS
     tool_bytes = 0
     while True:
@@ -221,6 +231,14 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if not search_allowed:
                             raise ValueError("Search tool is not available for this request")
                         result_text = execute_search_tool(workspace, call)
+                    elif function.get("name") == "run_python_tests":
+                        if not test_allowed:
+                            raise ValueError("Python test tool is not available for this request")
+                        result_text = execute_python_tests(workspace, call, approve)
+                        test_result = json.loads(result_text)
+                        test_version = len(applied_paths)
+                        if test_result["status"] == "declined":
+                            return f"사용자가 Python 테스트 실행을 거절했습니다{applied_note(applied_paths)}"
                     elif function.get("name") == "graphify_query":
                         if not graphify_allowed:
                             raise ValueError("Graphify tool is not available for this request")
@@ -243,7 +261,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
                         if change.get("python_syntax_checked") is True:
                             syntax_checked_paths.append(change["path"])
                 except (ValueError, OSError, UnicodeError, RuntimeError, KeyError, TypeError) as exc:
-                    label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Search" if function.get("name") == "search_files" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
+                    label = "Edit" if function.get("name") == "replace_in_file" else "Create" if function.get("name") in ("create_file", "create_directory") else "Search" if function.get("name") == "search_files" else "Python test" if function.get("name") == "run_python_tests" else "Graphify" if function.get("name") == "graphify_query" else "Read-only"
                     raise RuntimeError(f"{label} step {step} failed: {exc}{applied_note(applied_paths)}") from exc
                 tool_bytes += len(result_text.encode("utf-8"))
                 if tool_bytes > MAX_TOOL_BYTES:
@@ -258,6 +276,12 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
             raise RuntimeError("Reasoning text leaked into the final answer")
         if review_skill == "security-review":
             return security_review_report(content, read_files)
+        if test_result is not None:
+            status = {"passed": "통과", "failed": "실패", "timed_out": "시간 초과"}[test_result["status"]]
+            stale = " (이후 파일 변경으로 결과 무효, 재실행 필요)" if test_version != len(applied_paths) else ""
+            changed = "적용·검증된 변경: " + ", ".join(applied_paths) + "\n" if applied_paths else ""
+            clipped = " (출력 잘림)" if test_result["truncated"] else ""
+            return changed + f"격리된 Python 테스트 {status}{stale}: workspace/{test_result['path']}{clipped}\n" + test_result["output"].strip()
         if applied_paths:
             checked = f"; Python 문법 통과: {', '.join(syntax_checked_paths)}" if syntax_checked_paths else ""
             return "적용·검증된 작업 폴더 변경: " + ", ".join(applied_paths) + checked
