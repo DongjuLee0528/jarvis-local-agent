@@ -62,6 +62,16 @@ def parts_for(path: str) -> list[str]:
     return parts
 
 
+def validate_python_syntax(path: str, content: str) -> bool:
+    if not path.endswith(".py"):
+        return False
+    try:
+        compile(content, path, "exec")
+    except SyntaxError as exc:
+        raise ValueError(f"Invalid Python syntax in {path} at line {exc.lineno}: {exc.msg}") from exc
+    return True
+
+
 def open_workspace_path(workspace: Path, parts: list[str], directory: bool) -> int:
     fd = os.open(workspace, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
@@ -237,6 +247,7 @@ def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
         updated_bytes = updated.encode("utf-8")
         if len(updated_bytes) > MAX_FILE_BYTES:
             raise ValueError("Edited file is too large")
+        syntax_checked = validate_python_syntax(args["path"], updated)
         diff = "".join(difflib.unified_diff(original.splitlines(keepends=True), updated.splitlines(keepends=True),
                                             fromfile=args["path"], tofile=args["path"] + " (proposed)"))
         if not approve(diff):
@@ -270,7 +281,7 @@ def execute_edit_tool(workspace: Path, call: dict, approve) -> str:
                 raise RuntimeError(f"Saved file {args['path']} did not match the approved edit")
         finally:
             os.close(verified_fd)
-        return json.dumps({"status": "applied", "path": args["path"], "verified": True})
+        return json.dumps({"status": "applied", "path": args["path"], "verified": True, "python_syntax_checked": syntax_checked})
     finally:
         os.close(parent_fd)
 
@@ -292,6 +303,7 @@ def execute_create_tool(workspace: Path, call: dict, approve) -> str:
     content_bytes = content.encode("utf-8")
     if len(content_bytes) > MAX_FILE_BYTES:
         raise ValueError("New file is too large")
+    syntax_checked = validate_python_syntax(args["path"], content)
 
     parent_fd = open_workspace_path(workspace, parts[:-1], directory=True)
     try:
@@ -322,7 +334,7 @@ def execute_create_tool(workspace: Path, call: dict, approve) -> str:
                 raise RuntimeError(f"Created file {args['path']} did not match the approved content")
         finally:
             os.close(verified_fd)
-        return json.dumps({"status": "applied", "path": args["path"], "verified": True})
+        return json.dumps({"status": "applied", "path": args["path"], "verified": True, "python_syntax_checked": syntax_checked})
     finally:
         os.close(parent_fd)
 
