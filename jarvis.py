@@ -32,6 +32,10 @@ SECURITY_SURFACE = re.compile(r"보안|취약|\b(?:security|vulnerab|penetration
 SECURITY_REVIEW = re.compile(r"검토|점검|리뷰|진단|분석|평가|안전한|\b(?:review|audit|assess|check|secure)\w*\b", re.IGNORECASE)
 SECURITY_CHANGE = re.compile(r"수정|고쳐|패치|구현|개선해|적용|\b(?:fix|patch|implement|remediat)\w*\b", re.IGNORECASE)
 SECURITY_EXCLUDE = re.compile(r"펌웨어|임베디드|하드웨어|로봇|장치|센서|\biot\b|\b(?:firmware|embedded|hardware|robot|device|sensor)\w*\b", re.IGNORECASE)
+UNSLOP_HINT = re.compile(r"\bunslop\b|언슬롭|AI.{0,8}(?:생성|작성|만든)|(?:AI-generated|AI-written)", re.IGNORECASE)
+UNSLOP_ISSUE = re.compile(r"뻔한|진부|과장|장황|반복|템플릿|기계적|어색|슬롭|\b(?:generic|slop|boilerplate|repetitive|overdone)\b", re.IGNORECASE)
+UNSLOP_REVIEW = re.compile(r"검토|리뷰|평가|비평|의견|\b(?:review|critique|assess)\b", re.IGNORECASE)
+UNSLOP_CHANGE = re.compile(r"수정|고쳐|바꿔|다듬어|개선해|작성해|\b(?:fix|edit|rewrite|refine|improve|write)\b", re.IGNORECASE)
 EDIT_INTENT = re.compile(r"고쳐|수정해|바꿔|편집해|교체해|\b(?:fix|edit|replace|modify)\b", re.IGNORECASE)
 CREATE_INTENT = re.compile(r"새.{0,20}파일|파일.{0,20}(?:만들|생성|작성)|\b(?:create|add)\b.{0,40}\bfile\b", re.IGNORECASE)
 DIRECTORY_INTENT = re.compile(r"새\s*(?:하위\s*)?(?:폴더|디렉터리)|(?:폴더|디렉터리)(?:를|을|\s)*(?:만들|생성)|\b(?:create|add|make)\b.{0,40}\b(?:directory|folder)\b", re.IGNORECASE)
@@ -48,6 +52,10 @@ def selected_skill(request: str) -> str:
 
 
 def selected_review_skill(request: str) -> str:
+    if ((re.search(r"\bunslop\b|언슬롭", request, re.IGNORECASE)
+         or (UNSLOP_HINT.search(request) and UNSLOP_ISSUE.search(request) and UNSLOP_REVIEW.search(request)))
+            and not UNSLOP_CHANGE.search(request)):
+        return "unslop"
     if GRAPHIFY_HINT.search(request) and GRAPHIFY_ANALYSIS.search(request) and not EDIT_INTENT.search(request):
         return "graphify"
     if (SECURITY_SURFACE.search(request) and SECURITY_REVIEW.search(request)
