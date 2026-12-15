@@ -320,7 +320,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop"})
         for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -330,6 +330,34 @@ class JarvisTest(unittest.TestCase):
         quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
         with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
             load_approved_skill({**registry, "graphify": quarantined}, "graphify")
+
+    def test_unslop_review_reads_workspace_without_change_tools(self):
+        request = "작업 폴더의 AI가 작성한 문서가 뻔한지 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "unslop")
+        self.assertEqual(selected_review_skill("언슬롭으로 검토해 줘"), "unslop")
+        self.assertEqual(selected_review_skill("AI가 작성한 문서가 뻔하니 수정해 줘"), "none")
+        self.assertEqual(selected_review_skill("작업 폴더의 일반 문서를 검토해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "draft.md").write_text("혁신적인 솔루션을 제공합니다.\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Unslop", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"draft.md"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "draft.md의 '혁신적인 솔루션'은 구체성이 부족합니다."}}]}
+            self.assertIn("draft.md", run(request, send))
+        registry = load_registry()
+        tampered = {**registry, "unslop": {**registry["unslop"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "unslop skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_security_review_routes_to_static_workspace_inspection(self):
         request = "작업 폴더의 API 코드를 보안 검토해 줘"
