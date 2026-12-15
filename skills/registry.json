@@ -47,6 +47,15 @@
       "allowed_tools": []
     },
     {
+      "name": "unslop",
+      "status": "approved",
+      "path": "skills/approved/unslop/SKILL.md",
+      "source": "skills/approved/unslop/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "b06732b9fcb3d0f911479b7d83baa8595107b4599636fbb5b5f40217eee8d3ed",
+      "allowed_tools": []
+    },
+    {
       "name": "frontend-design",
       "status": "reference",
       "path": "skills/third_party/frontend-design/SKILL.md",
