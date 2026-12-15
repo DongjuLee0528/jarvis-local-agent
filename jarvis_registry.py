@@ -10,6 +10,7 @@ HOST_GRANTS = {
     "software-debugging": [],
     "graphify": ["graphify_query"],
     "security-review": [],
+    "unslop": [],
 }
 FIELDS = {"name", "status", "path", "source", "license", "sha256", "allowed_tools"}
 
