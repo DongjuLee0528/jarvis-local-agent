@@ -320,7 +320,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review"})
         for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -357,6 +357,53 @@ class JarvisTest(unittest.TestCase):
         registry = load_registry()
         tampered = {**registry, "unslop": {**registry["unslop"], "sha256": "0" * 64}}
         with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "unslop skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_hardware_review_verifies_evidence_without_device_tools(self):
+        request = "작업 폴더의 로봇 모터 제어 코드 안전성을 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "hardware-control-review")
+        self.assertEqual(selected_skill(request), "ponytail")
+        for other in ("로봇 모터 제어 코드를 수정해 줘", "모터가 안 움직이는 원인을 진단해 줘",
+                      "로봇 제어 코드 보안을 검토해 줘", "모터 보안 검토해 줘", "모터 오류 원인을 분석해 줘"):
+            with self.subTest(request=other):
+                self.assertEqual(selected_review_skill(other), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "motor.py").write_text("motor.set_speed(command)\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Hardware Control Review", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"motor.py"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "motor.py", "quote": "motor.set_speed(command)"}],
+                })}}]}
+            answer = run(request, send)
+            self.assertIn("motor.py", answer)
+            self.assertIn("안전성 판정 전", answer)
+            self.assertIn("실제 배선", answer)
+            turns.clear()
+            def fabricated(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"motor.py"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "motor.py", "quote": "motor.set_speed(999)"}],
+                })}}]}
+            with self.assertRaisesRegex(RuntimeError, "Hardware control review cited evidence that was not read"):
+                run(request, fabricated)
+        registry = load_registry()
+        tampered = {**registry, "hardware-control-review": {**registry["hardware-control-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "hardware-control-review skill verification failed"):
             run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_security_review_routes_to_static_workspace_inspection(self):
