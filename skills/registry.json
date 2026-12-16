@@ -56,6 +56,15 @@
       "allowed_tools": []
     },
     {
+      "name": "hardware-control-review",
+      "status": "approved",
+      "path": "skills/approved/hardware-control-review/SKILL.md",
+      "source": "skills/approved/hardware-control-review/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "47e56b640ad018cd7a6713ac2dd98b85291a7a84f63b0b4e10d035527b2f39b1",
+      "allowed_tools": []
+    },
+    {
       "name": "frontend-design",
       "status": "reference",
       "path": "skills/third_party/frontend-design/SKILL.md",
