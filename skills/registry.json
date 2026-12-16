@@ -65,6 +65,15 @@
       "allowed_tools": []
     },
     {
+      "name": "hardware-debugging",
+      "status": "approved",
+      "path": "skills/approved/hardware-debugging/SKILL.md",
+      "source": "skills/approved/hardware-debugging/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "bd4c681dd91924e22ccd3b2840404565c10f638133a615a265ffa7f7d8a0af98",
+      "allowed_tools": []
+    },
+    {
       "name": "frontend-design",
       "status": "reference",
       "path": "skills/third_party/frontend-design/SKILL.md",
