@@ -289,7 +289,7 @@ class JarvisTest(unittest.TestCase):
         self.assertEqual(selected_review_skill(request), "software-debugging")
         self.assertEqual(selected_skill(request), "ponytail")
         self.assertEqual(selected_review_skill("런타임 오류를 고쳐 줘"), "none")
-        self.assertEqual(selected_review_skill("하드웨어 센서 오류 원인을 진단해 줘"), "none")
+        self.assertEqual(selected_review_skill("하드웨어 센서 오류 원인을 진단해 줘"), "hardware-debugging")
         self.assertEqual(selected_review_skill("보안 취약점 오류 원인을 분석해 줘"), "none")
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
             base = Path(root)
@@ -320,7 +320,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging"})
         for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -359,12 +359,68 @@ class JarvisTest(unittest.TestCase):
         with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "unslop skill verification failed"):
             run(request, lambda *_: self.fail("Model must not be called"))
 
+    def test_hardware_debugging_collects_verified_logs_or_reports_missing_evidence(self):
+        request = "작업 폴더의 모터가 안 움직이는 원인을 진단해 줘"
+        self.assertEqual(selected_review_skill(request), "hardware-debugging")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("모터 오류 원인 분석해 줘"), "hardware-debugging")
+        self.assertEqual(selected_review_skill("장치가 응답없어 원인 알려줘"), "hardware-debugging")
+        self.assertEqual(selected_review_skill("모터를 고쳐 줘"), "none")
+        self.assertEqual(selected_review_skill("센서 보안 취약점 진단해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "motor.log").write_text("motor timeout after 5s\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Hardware Debugging", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"motor.log"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "motor.log", "quote": "motor timeout after 5s"}],
+                })}}]}
+            answer = run(request, send)
+            self.assertIn("motor timeout after 5s", answer)
+            self.assertIn("원인 판정 전", answer)
+            self.assertIn("별도 승인이 필요", answer)
+            turns.clear()
+            def fabricated(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"motor.log"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "motor.log", "quote": "motor current is 0A"}],
+                })}}]}
+            with self.assertRaisesRegex(RuntimeError, "Hardware debugging cited evidence that was not read"):
+                run(request, fabricated)
+            (workspace / "motor.log").unlink()
+            turns.clear()
+            def no_files(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "list", "type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": '{"evidence":[]}'}}]}
+            self.assertIn("제시된 파일 근거 없음", run(request, no_files))
+        registry = load_registry()
+        tampered = {**registry, "hardware-debugging": {**registry["hardware-debugging"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "hardware-debugging skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
+
     def test_hardware_review_verifies_evidence_without_device_tools(self):
         request = "작업 폴더의 로봇 모터 제어 코드 안전성을 검토해 줘"
         self.assertEqual(selected_review_skill(request), "hardware-control-review")
         self.assertEqual(selected_skill(request), "ponytail")
-        for other in ("로봇 모터 제어 코드를 수정해 줘", "모터가 안 움직이는 원인을 진단해 줘",
-                      "로봇 제어 코드 보안을 검토해 줘", "모터 보안 검토해 줘", "모터 오류 원인을 분석해 줘"):
+        for other in ("로봇 모터 제어 코드를 수정해 줘", "로봇 제어 코드 보안을 검토해 줘", "모터 보안 검토해 줘"):
             with self.subTest(request=other):
                 self.assertEqual(selected_review_skill(other), "none")
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
