@@ -32,10 +32,10 @@ SECURITY_SURFACE = re.compile(r"보안|취약|\b(?:security|vulnerab|penetration
 SECURITY_REVIEW = re.compile(r"검토|점검|리뷰|진단|분석|평가|안전한|\b(?:review|audit|assess|check|secure)\w*\b", re.IGNORECASE)
 SECURITY_CHANGE = re.compile(r"수정|고쳐|패치|구현|개선해|적용|\b(?:fix|patch|implement|remediat)\w*\b", re.IGNORECASE)
 SECURITY_EXCLUDE = re.compile(r"펌웨어|임베디드|하드웨어|로봇|장치|센서|모터|서보|구동기|제어기|\biot\b|\b(?:firmware|embedded|hardware|robot|device|sensor|motor|servo|actuator)\w*\b", re.IGNORECASE)
-HARDWARE_SURFACE = re.compile(r"로봇|모터|서보|센서|구동기|제어기|하드웨어|임베디드|펌웨어|\b(?:robot|motor|servo|actuator|sensor|gpio|pwm|i2c|spi|uart|can|firmware|embedded|hardware)\b", re.IGNORECASE)
+HARDWARE_SURFACE = re.compile(r"로봇|모터|서보|센서|구동기|제어기|하드웨어|임베디드|펌웨어|장치|기기|전원|\b(?:robot|motor|servo|actuator|sensor|gpio|pwm|i2c|spi|uart|can|usb|iot|device|firmware|embedded|hardware)\b", re.IGNORECASE)
 HARDWARE_REVIEW = re.compile(r"검토|점검|리뷰|안전성|\b(?:review|audit|assess|safety)\b", re.IGNORECASE)
 HARDWARE_CHANGE = re.compile(r"수정|고쳐|바꿔|구현|작성해|개선해|패치|\b(?:fix|edit|modify|implement|write|patch)\b", re.IGNORECASE)
-HARDWARE_DIAGNOSIS = re.compile(r"고장|안\s*움직|작동\s*안|원인|진단|오류|에러|실패|\b(?:failure|malfunction|diagnos|root cause|not working)\b", re.IGNORECASE)
+HARDWARE_DIAGNOSIS = re.compile(r"고장|안\s*움직|작동\s*안|작동하지|반응\s*없|응답\s*없|과열|리셋|타임아웃|원인|진단|오류|에러|실패|\b(?:failure|malfunction|diagnos|root cause|not working|timeout|overheat)\b", re.IGNORECASE)
 UNSLOP_HINT = re.compile(r"\bunslop\b|언슬롭|AI.{0,8}(?:생성|작성|만든)|(?:AI-generated|AI-written)", re.IGNORECASE)
 UNSLOP_ISSUE = re.compile(r"뻔한|진부|과장|장황|반복|템플릿|기계적|어색|슬롭|\b(?:generic|slop|boilerplate|repetitive|overdone)\b", re.IGNORECASE)
 UNSLOP_REVIEW = re.compile(r"검토|리뷰|평가|비평|의견|\b(?:review|critique|assess)\b", re.IGNORECASE)
@@ -62,6 +62,9 @@ def selected_review_skill(request: str) -> str:
         return "unslop"
     if GRAPHIFY_HINT.search(request) and GRAPHIFY_ANALYSIS.search(request) and not EDIT_INTENT.search(request):
         return "graphify"
+    if (HARDWARE_SURFACE.search(request) and HARDWARE_DIAGNOSIS.search(request)
+            and not HARDWARE_CHANGE.search(request) and not SECURITY_SURFACE.search(request)):
+        return "hardware-debugging"
     if (HARDWARE_SURFACE.search(request) and HARDWARE_REVIEW.search(request)
             and not HARDWARE_CHANGE.search(request) and not HARDWARE_DIAGNOSIS.search(request)
             and not SECURITY_SURFACE.search(request)):
@@ -100,17 +103,21 @@ def approve_edit(diff: str) -> bool:
 
 
 def review_evidence_report(content: str, read_files: dict[str, str], kind: str) -> str:
-    label = "Security review" if kind == "security-review" else "Hardware control review"
+    label = {"security-review": "Security review", "hardware-control-review": "Hardware control review", "hardware-debugging": "Hardware debugging"}[kind]
     try:
         report = json.loads(content)
         evidence = report["evidence"]
     except (ValueError, KeyError, TypeError) as exc:
         raise RuntimeError(f"{label} returned an invalid evidence report") from exc
     if (not isinstance(report, dict) or set(report) != {"evidence"}
-            or not isinstance(evidence, list) or not evidence):
+            or not isinstance(evidence, list) or (not evidence and kind != "hardware-debugging")):
         raise RuntimeError(f"{label} returned an invalid evidence report")
-    title = "정적 보안 검토의 근거 수집 (취약점 판정 전)" if kind == "security-review" else "하드웨어 제어 코드의 근거 수집 (안전성 판정 전)"
+    title = {"security-review": "정적 보안 검토의 근거 수집 (취약점 판정 전)",
+             "hardware-control-review": "하드웨어 제어 코드의 근거 수집 (안전성 판정 전)",
+             "hardware-debugging": "하드웨어 이상 진단의 근거 수집 (원인 판정 전)"}[kind]
     lines = [title, "", "실제로 읽은 파일의 원문:"]
+    if not evidence:
+        lines.append("- 제시된 파일 근거 없음")
     for item in evidence:
         if not isinstance(item, dict) or set(item) != {"path", "quote"}:
             raise RuntimeError(f"{label} returned invalid evidence")
@@ -119,9 +126,11 @@ def review_evidence_report(content: str, read_files: dict[str, str], kind: str) 
                 or len(quote) > 500 or path not in read_files or quote not in read_files[path]):
             raise RuntimeError(f"{label} cited evidence that was not read")
         lines.append(f"- {path}: {quote!r}")
-    limitation = ("이 인용만으로 취약점·심각도·배포 공개 범위·상위 인증 제어·실제 악용 가능성을 판정할 수 없습니다. 사람이 코드 경로와 환경을 추가 검증해야 합니다."
-                  if kind == "security-review" else
-                  "이 인용만으로 실제 배선·전압·기계적 한계·장치 동작·안전성을 판정할 수 없습니다. 사람이 코드 경로, 장치 문서와 실제 환경을 추가 검증해야 합니다.")
+    limitation = {
+        "security-review": "이 인용만으로 취약점·심각도·배포 공개 범위·상위 인증 제어·실제 악용 가능성을 판정할 수 없습니다. 사람이 코드 경로와 환경을 추가 검증해야 합니다.",
+        "hardware-control-review": "이 인용만으로 실제 배선·전압·기계적 한계·장치 동작·안전성을 판정할 수 없습니다. 사람이 코드 경로, 장치 문서와 실제 환경을 추가 검증해야 합니다.",
+        "hardware-debugging": "이 인용만으로 고장 원인을 확정할 수 없습니다. 기대 동작과 관찰된 증상, 전원·배선·통신·기구 상태를 사람이 추가 확인해야 합니다. 장치 접근이나 물리 테스트는 별도 승인이 필요합니다.",
+    }[kind]
     lines.extend(["", limitation])
     return "\n".join(lines)
 
@@ -173,9 +182,10 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "and say when a fact could not be verified. "
         "An approved analysis skill remains read-only and cannot activate other skills or tools. "
         "Security reviews are static workspace inspections only; do not claim active testing or full coverage beyond inspected files. "
-        "Hardware control reviews are static workspace inspections only; do not claim physical tests or a safety verdict. "
-        "For a security or hardware control review, the final assistant content must be ONLY a JSON object with exactly one key: "
-        "evidence (a nonempty array of objects with exactly path and quote, where quote is an exact substring of a read_file result). "
+        "Hardware control reviews and hardware debugging are static workspace inspections only; do not claim physical tests, a root cause, or a safety verdict. "
+        "For a security review, hardware control review, or hardware diagnosis, the final assistant content must be ONLY a JSON object with exactly one key: "
+        "evidence (an array of objects with exactly path and quote, where quote is an exact substring of a read_file result). "
+        "For hardware diagnosis only, return an empty evidence array when no relevant readable file exists after workspace inspection. "
         "Include only source excerpts relevant to the selected review. Do not use Markdown fences or add analysis; "
         "the host will present these as evidence collection, not a vulnerability verdict. "
         "For hardware control, this is not a physical-safety verdict. "
@@ -297,7 +307,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
             raise RuntimeError("No workspace files were inspected; cannot verify the answer")
         if "<think>" in content or "</think>" in content:
             raise RuntimeError("Reasoning text leaked into the final answer")
-        if review_skill in ("security-review", "hardware-control-review"):
+        if review_skill in ("security-review", "hardware-control-review", "hardware-debugging"):
             return review_evidence_report(content, read_files, review_skill)
         if test_result is not None:
             status = {"passed": "통과", "failed": "실패", "timed_out": "시간 초과"}[test_result["status"]]
