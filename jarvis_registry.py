@@ -11,6 +11,7 @@ HOST_GRANTS = {
     "graphify": ["graphify_query"],
     "security-review": [],
     "unslop": [],
+    "hardware-control-review": [],
 }
 FIELDS = {"name", "status", "path", "source", "license", "sha256", "allowed_tools"}
 
