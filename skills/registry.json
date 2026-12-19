@@ -74,6 +74,24 @@
       "allowed_tools": []
     },
     {
+      "name": "embedded-security-review",
+      "status": "approved",
+      "path": "skills/approved/embedded-security-review/SKILL.md",
+      "source": "skills/approved/embedded-security-review/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "d77e8748dde8a2a2731abdb6b3572de079af13a5f8beccf36f86039d91688242",
+      "allowed_tools": []
+    },
+    {
+      "name": "ml-data-model-review",
+      "status": "approved",
+      "path": "skills/approved/ml-data-model-review/SKILL.md",
+      "source": "skills/approved/ml-data-model-review/SOURCE.md",
+      "license": "licenses/ai-agent-config-LICENSE",
+      "sha256": "ea85332f3ac90b0d76d39abf3a2fa050e534eb21dfedd2ba00880a0a2686a344",
+      "allowed_tools": []
+    },
+    {
       "name": "frontend-design",
       "status": "reference",
       "path": "skills/third_party/frontend-design/SKILL.md",
