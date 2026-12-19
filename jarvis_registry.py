@@ -13,6 +13,8 @@ HOST_GRANTS = {
     "unslop": [],
     "hardware-control-review": [],
     "hardware-debugging": [],
+    "embedded-security-review": [],
+    "ml-data-model-review": [],
 }
 FIELDS = {"name", "status", "path", "source", "license", "sha256", "allowed_tools"}
 
