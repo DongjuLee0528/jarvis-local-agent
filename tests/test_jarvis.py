@@ -320,7 +320,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review"})
         for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -366,7 +366,7 @@ class JarvisTest(unittest.TestCase):
         self.assertEqual(selected_review_skill("모터 오류 원인 분석해 줘"), "hardware-debugging")
         self.assertEqual(selected_review_skill("장치가 응답없어 원인 알려줘"), "hardware-debugging")
         self.assertEqual(selected_review_skill("모터를 고쳐 줘"), "none")
-        self.assertEqual(selected_review_skill("센서 보안 취약점 진단해 줘"), "none")
+        self.assertEqual(selected_review_skill("센서 보안 취약점 진단해 줘"), "embedded-security-review")
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
             base = Path(root)
             (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
@@ -420,9 +420,12 @@ class JarvisTest(unittest.TestCase):
         request = "작업 폴더의 로봇 모터 제어 코드 안전성을 검토해 줘"
         self.assertEqual(selected_review_skill(request), "hardware-control-review")
         self.assertEqual(selected_skill(request), "ponytail")
-        for other in ("로봇 모터 제어 코드를 수정해 줘", "로봇 제어 코드 보안을 검토해 줘", "모터 보안 검토해 줘"):
+        for other in ("로봇 모터 제어 코드를 수정해 줘",):
             with self.subTest(request=other):
                 self.assertEqual(selected_review_skill(other), "none")
+        for security_request in ("로봇 제어 코드 보안을 검토해 줘", "모터 보안 검토해 줘"):
+            with self.subTest(request=security_request):
+                self.assertEqual(selected_review_skill(security_request), "embedded-security-review")
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
             base = Path(root)
             (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
@@ -462,12 +465,85 @@ class JarvisTest(unittest.TestCase):
         with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "hardware-control-review skill verification failed"):
             run(request, lambda *_: self.fail("Model must not be called"))
 
+    def test_embedded_security_review_rejects_unread_claims(self):
+        request = "작업 폴더의 펌웨어 코드를 읽고 임베디드 보안을 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "embedded-security-review")
+        self.assertEqual(selected_review_skill("IoT device security review"), "embedded-security-review")
+        self.assertEqual(selected_review_skill("펌웨어 보안 코드를 수정해 줘"), "none")
+        self.assertEqual(selected_review_skill("모터가 안 움직이는 원인 진단해 줘"), "hardware-debugging")
+        self.assertEqual(selected_review_skill("API 보안 검토해 줘"), "security-review")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "firmware.c").write_text("if (authorized) motor_run();\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# Embedded Security Review", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"firmware.c"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "firmware.c", "quote": "if (authorized) motor_run();"}],
+                })}}]}
+            answer = run(request, send)
+            self.assertIn("firmware.c", answer)
+            self.assertIn("취약점 판정 전", answer)
+            turns.clear()
+            def fabricated(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"firmware.c"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": '{"evidence":[{"path":"firmware.c","quote":"no authentication"}]}'}}]}
+            with self.assertRaisesRegex(RuntimeError, "Embedded security review cited evidence that was not read"):
+                run(request, fabricated)
+        registry = load_registry()
+        tampered = {**registry, "embedded-security-review": {**registry["embedded-security-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "embedded-security-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_ml_review_collects_metrics_without_running_training(self):
+        request = "작업 폴더의 데이터셋 분할과 모델 평가 지표를 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "ml-data-model-review")
+        self.assertEqual(selected_review_skill("ONNX inference pipeline review"), "ml-data-model-review")
+        self.assertEqual(selected_review_skill("데이터셋을 재학습해 줘"), "none")
+        self.assertEqual(selected_review_skill("API 모델 계약 검토해 줘"), "api-contract-review")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "metrics.txt").write_text("validation_accuracy=0.81\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                self.assertIn("# ML Data Model Review", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"metrics.txt"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": '{"evidence":[{"path":"metrics.txt","quote":"validation_accuracy=0.81"}]}'}}]}
+            answer = run(request, send)
+            self.assertIn("validation_accuracy=0.81", answer)
+            self.assertIn("성능 판정 전", answer)
+        registry = load_registry()
+        tampered = {**registry, "ml-data-model-review": {**registry["ml-data-model-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "ml-data-model-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
+
     def test_security_review_routes_to_static_workspace_inspection(self):
         request = "작업 폴더의 API 코드를 보안 검토해 줘"
         self.assertEqual(selected_review_skill(request), "security-review")
         self.assertEqual(selected_skill(request), "ponytail")
         self.assertEqual(selected_review_skill("API 보안 문제를 수정해 줘"), "none")
-        self.assertEqual(selected_review_skill("펌웨어 보안 검토해 줘"), "none")
+        self.assertEqual(selected_review_skill("펌웨어 보안 검토해 줘"), "embedded-security-review")
         with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
             base = Path(root)
             (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
