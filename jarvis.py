@@ -43,6 +43,10 @@ UNSLOP_HINT = re.compile(r"\bunslop\b|언슬롭|AI.{0,8}(?:생성|작성|만든)
 UNSLOP_ISSUE = re.compile(r"뻔한|진부|과장|장황|반복|템플릿|기계적|어색|슬롭|\b(?:generic|slop|boilerplate|repetitive|overdone)\b", re.IGNORECASE)
 UNSLOP_REVIEW = re.compile(r"검토|리뷰|평가|비평|의견|\b(?:review|critique|assess)\b", re.IGNORECASE)
 UNSLOP_CHANGE = re.compile(r"수정|고쳐|바꿔|다듬어|개선해|작성해|\b(?:fix|edit|rewrite|refine|improve|write)\b", re.IGNORECASE)
+FRONTEND_HINT = re.compile(r"프론트엔드|(?:웹|앱).{0,6}(?:화면|UI|UX|디자인)|랜딩\s*페이지|웹\s*페이지|화면|(?<![A-Za-z])(?:UI|UX)(?![A-Za-z])|\b(?:frontend|landing page|web page)\b", re.IGNORECASE)
+FRONTEND_DESIGN = re.compile(r"디자인|시안|레이아웃|색상|팔레트|타이포|폰트|비주얼|스타일|\b(?:design|layout|palette|typography|visual)\b", re.IGNORECASE)
+FRONTEND_CHANGE = re.compile(r"구현|코딩|(?:코드|파일|페이지).{0,15}(?:작성|수정|편집|만들|생성)|(?:수정|고쳐|바꿔).{0,15}(?:코드|파일|페이지)|\b(?:implement|code|edit|modify|build)\b", re.IGNORECASE)
+FRONTEND_EXISTING = re.compile(r"기존|현재\s*화면|작업\s*폴더|파일|\.(?:html|css|jsx|tsx)\b", re.IGNORECASE)
 EDIT_INTENT = re.compile(r"고쳐|수정해|바꿔|편집해|교체해|\b(?:fix|edit|replace|modify)\b", re.IGNORECASE)
 CREATE_INTENT = re.compile(r"새.{0,20}파일|파일.{0,20}(?:만들|생성|작성)|\b(?:create|add)\b.{0,40}\bfile\b", re.IGNORECASE)
 DIRECTORY_INTENT = re.compile(r"새\s*(?:하위\s*)?(?:폴더|디렉터리)|(?:폴더|디렉터리)(?:를|을|\s)*(?:만들|생성)|\b(?:create|add|make)\b.{0,40}\b(?:directory|folder)\b", re.IGNORECASE)
@@ -59,6 +63,11 @@ def selected_skill(request: str) -> str:
 
 
 def selected_review_skill(request: str) -> str:
+    if (FRONTEND_HINT.search(request)
+            and (FRONTEND_DESIGN.search(request) or (UNSLOP_ISSUE.search(request) and UNSLOP_REVIEW.search(request)))
+            and not FRONTEND_CHANGE.search(request) and not SECURITY_SURFACE.search(request)
+            and not (DEBUG_SURFACE.search(request) and DEBUG_INTENT.search(request))):
+        return "frontend-design"
     if ((re.search(r"\bunslop\b|언슬롭", request, re.IGNORECASE)
          or (UNSLOP_HINT.search(request) and UNSLOP_ISSUE.search(request) and UNSLOP_REVIEW.search(request)))
             and not UNSLOP_CHANGE.search(request)):
@@ -160,6 +169,11 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
     registry = load_registry()
     ponytail = load_approved_skill(registry, "ponytail")
     review_text = load_approved_skill(registry, review_skill) if review_skill != "none" else ""
+    unslop_for_design = (review_skill == "frontend-design"
+                         and (re.search(r"\bunslop\b|언슬롭", request, re.IGNORECASE)
+                              or (UNSLOP_HINT.search(request) and UNSLOP_ISSUE.search(request))))
+    if unslop_for_design:
+        review_text += "\n\n" + load_approved_skill(registry, "unslop")
     graphify_allowed = review_skill == "graphify" and "graphify_query" in registry[review_skill]["allowed_tools"]
     workspace = ROOT / "workspace"
     workspace.mkdir(exist_ok=True)
@@ -195,6 +209,7 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
         "For workspace questions, inspect the relevant files before answering, name the paths you used, "
         "and say when a fact could not be verified. "
         "An approved analysis skill remains read-only and cannot activate other skills or tools. "
+        "Frontend Design can propose a visual direction from the user's brief; inspect workspace files before describing an existing UI, and never claim to have rendered it. "
         "Security reviews are static workspace inspections only; do not claim active testing or full coverage beyond inspected files. "
         "Hardware control reviews and hardware debugging are static workspace inspections only; do not claim physical tests, a root cause, or a safety verdict. "
         "For security, hardware control, hardware diagnosis, and ML reviews, the final assistant content must be ONLY a JSON object with exactly one key: "
@@ -317,7 +332,9 @@ def run(request: str, send=post_json, approve=approve_edit) -> str:
             continue
         if reason != "stop" or not isinstance(content, str) or not content.strip():
             raise RuntimeError(f"Model returned no complete answer (finish_reason={reason}){applied_note(applied_paths)}")
-        if (FILE_HINT.search(request) or SEARCH_INTENT.search(request) or review_skill != "none") and not seen_ids:
+        if (FILE_HINT.search(request) or SEARCH_INTENT.search(request)
+                or (review_skill != "none" and review_skill != "frontend-design")
+                or (review_skill == "frontend-design" and FRONTEND_EXISTING.search(request))) and not seen_ids:
             raise RuntimeError("No workspace files were inspected; cannot verify the answer")
         if "<think>" in content or "</think>" in content:
             raise RuntimeError("Reasoning text leaked into the final answer")
