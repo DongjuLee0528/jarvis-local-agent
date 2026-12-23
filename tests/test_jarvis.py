@@ -320,8 +320,8 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review"})
-        for name in ("frontend-design", "claudex-loop", "hwp-hwpx-documents"):
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review", "frontend-design"})
+        for name in ("claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
         graphify = {**registry["graphify"], "allowed_tools": ["graphify_query", "run_shell"]}
@@ -330,6 +330,48 @@ class JarvisTest(unittest.TestCase):
         quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
         with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
             load_approved_skill({**registry, "graphify": quarantined}, "graphify")
+
+    def test_frontend_design_brief_and_existing_ui_boundaries(self):
+        brief = "JARVIS 앱 대화 화면 UI 디자인 방향을 제안해 줘"
+        self.assertEqual(selected_review_skill(brief), "frontend-design")
+        self.assertEqual(selected_review_skill("UI 코드를 수정해 줘"), "none")
+        self.assertEqual(selected_review_skill("로그인 화면 보안 디자인 검토해 줘"), "security-review")
+        self.assertEqual(selected_review_skill("화면 오류 원인 분석해 줘"), "software-debugging")
+        def brief_send(_, body):
+            self.assertIn("# Frontend Design", body["messages"][0]["content"])
+            self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "대화 흐름에 집중한 화면 구성을 제안합니다."}}]}
+        self.assertIn("대화 흐름", run(brief, brief_send))
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "app.html").write_text("<main>Chat</main>\n", encoding="utf-8")
+            existing = "작업 폴더의 app.html UI 디자인을 검토해 줘"
+            self.assertEqual(selected_review_skill(existing), "frontend-design")
+            with self.assertRaisesRegex(RuntimeError, "No workspace files were inspected"):
+                run(existing, lambda *_: {"choices": [{"finish_reason": "stop", "message": {"content": "좋습니다."}}]})
+            turns = []
+            def existing_send(_, body):
+                turns.append(body)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"app.html"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "app.html은 Chat 제목만 확인됩니다."}}]}
+            self.assertIn("app.html", run(existing, existing_send))
+            generic = "AI가 만든 UI가 뻔한데 디자인 검토해 줘"
+            self.assertEqual(selected_review_skill(generic), "frontend-design")
+            def generic_send(_, body):
+                self.assertIn("# Unslop", body["messages"][0]["content"])
+                self.assertIn("# Frontend Design", body["messages"][0]["content"])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "제안된 디자인의 특성을 검토하겠습니다."}}]}
+            self.assertIn("디자인", run(generic, generic_send))
+        registry = load_registry()
+        tampered = {**registry, "frontend-design": {**registry["frontend-design"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "frontend-design skill verification failed"):
+            run(brief, lambda *_: self.fail("Model must not be called"))
 
     def test_unslop_review_reads_workspace_without_change_tools(self):
         request = "작업 폴더의 AI가 작성한 문서가 뻔한지 검토해 줘"
