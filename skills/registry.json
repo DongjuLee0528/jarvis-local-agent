@@ -93,11 +93,11 @@
     },
     {
       "name": "frontend-design",
-      "status": "reference",
-      "path": "skills/third_party/frontend-design/SKILL.md",
-      "source": "skills/third_party/frontend-design/SOURCE.md",
+      "status": "approved",
+      "path": "skills/approved/frontend-design/SKILL.md",
+      "source": "skills/approved/frontend-design/SOURCE.md",
       "license": "skills/third_party/frontend-design/LICENSE",
-      "sha256": null,
+      "sha256": "c8b3696e098cfd63b37ccb91ba88d686c992fc42e0942f43ac3ae565717161a1",
       "allowed_tools": []
     },
     {
