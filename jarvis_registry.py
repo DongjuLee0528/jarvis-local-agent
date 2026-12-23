@@ -15,6 +15,7 @@ HOST_GRANTS = {
     "hardware-debugging": [],
     "embedded-security-review": [],
     "ml-data-model-review": [],
+    "frontend-design": [],
 }
 FIELDS = {"name", "status", "path", "source", "license", "sha256", "allowed_tools"}
 
