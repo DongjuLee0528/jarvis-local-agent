@@ -165,11 +165,11 @@
     },
     {
       "name": "ponytail-review",
-      "status": "reference",
-      "path": "skills/third_party/ponytail/skills/ponytail-review/SKILL.md",
-      "source": "skills/third_party/ponytail/SOURCE.md",
+      "status": "approved",
+      "path": "skills/approved/ponytail-review/SKILL.md",
+      "source": "skills/approved/ponytail-review/SOURCE.md",
       "license": "skills/third_party/ponytail/LICENSE",
-      "sha256": null,
+      "sha256": "4c7b1220fe27415bb698be32285a051935eefe86e46b178f03e6191f846ea88f",
       "allowed_tools": []
     },
     {
