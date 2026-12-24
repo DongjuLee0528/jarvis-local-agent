@@ -6,7 +6,7 @@
 - Upstream: https://github.com/DietrichGebert/ponytail
 - License: MIT; see `skills/third_party/ponytail/LICENSE`.
 - Source and modification history: `skills/third_party/ponytail/SOURCE.md`.
-- The active JARVIS `SKILL.md` and five unregistered auxiliary skill copies are copied unchanged from the installed official Ponytail v5.3.3 plugin. The earlier JARVIS copy came from the locally modified `ai-agent-config` v4.9.0 snapshot; see `SOURCE.md` for history.
+- The active JARVIS `SKILL.md` and five unregistered auxiliary skill copies are copied unchanged from the installed official Ponytail v5.4.0 plugin. The earlier JARVIS copy came from the locally modified `ai-agent-config` v4.9.0 snapshot; see `SOURCE.md` for history. The upstream `ponytail-task-to-pr` workflow is excluded because it pushes branches and posts on GitHub.
 
 ## jakal-hwpx (proposed document dependency)
 
@@ -26,13 +26,13 @@
 - The independently authored JARVIS skill wrapper is copied unchanged from `ai-agent-config` under its Personal and Research Use License; see `skills/approved/graphify/SOURCE.md`.
 - JARVIS does not vendor the Graphify program, create an index automatically, or install hooks.
 
-## Frontend Design (unregistered reference skill)
+## Frontend Design (reference source and approved JARVIS adaptation)
 
 - Original author: Anthropic.
 - Official repository: https://github.com/anthropics/claude-plugins-official
 - Copied source: `plugins/frontend-design` at commit `2129cb698e2d84db817eeb381d24d0c770a4d7fd`, plugin version 1.1.1.
 - License: Apache-2.0; unchanged texts at `skills/third_party/frontend-design/LICENSE.txt` and `skills/third_party/frontend-design/LICENSE`.
-- Provenance and runtime status: `skills/third_party/frontend-design/SOURCE.md`.
+- Provenance and runtime status: `skills/third_party/frontend-design/SOURCE.md` for the unchanged reference copy and `skills/approved/frontend-design/SOURCE.md` for the approved read-only planning adaptation.
 
 ## Claudex Loop (unregistered reference skills)
 
