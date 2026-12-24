@@ -7,6 +7,7 @@
 - License: MIT; see `skills/third_party/ponytail/LICENSE`.
 - Source and modification history: `skills/third_party/ponytail/SOURCE.md`.
 - The active JARVIS `SKILL.md` and five unregistered auxiliary skill copies are copied unchanged from the installed official Ponytail v5.4.0 plugin. The earlier JARVIS copy came from the locally modified `ai-agent-config` v4.9.0 snapshot; see `SOURCE.md` for history. The upstream `ponytail-task-to-pr` workflow is excluded because it pushes branches and posts on GitHub.
+- `skills/approved/ponytail-review/` is a JARVIS-specific, read-only adaptation of the official Ponytail Review skill. Its changes and original source are recorded in its `SOURCE.md`; the original reference copy remains unchanged.
 
 ## jakal-hwpx (proposed document dependency)
 
