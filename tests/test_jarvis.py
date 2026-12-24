@@ -320,7 +320,7 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review", "frontend-design"})
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review", "frontend-design", "ponytail-review"})
         for name in ("claudex-loop", "hwp-hwpx-documents"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
@@ -330,6 +330,47 @@ class JarvisTest(unittest.TestCase):
         quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
         with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
             load_approved_skill({**registry, "graphify": quarantined}, "graphify")
+
+    def test_ponytail_review_reads_named_workspace_code_only(self):
+        request = "포니테일 리뷰로 작업 폴더의 app.py 코드를 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "ponytail-review")
+        self.assertEqual(selected_skill(request), "ponytail")
+        self.assertEqual(selected_review_skill("작업 폴더의 app.py 코드를 검토해 줘"), "none")
+        self.assertEqual(selected_review_skill("포니테일 리뷰 후 app.py 코드를 수정해 줘"), "none")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the user request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "app.py").write_text("def answer():\n    return 42\n", encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "No workspace files were inspected"):
+                run(request, lambda *_: {"choices": [{"finish_reason": "stop", "message": {"content": "Looks good."}}]})
+            list_calls = []
+            def list_only(_, body):
+                list_calls.append(body)
+                if len(list_calls) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "list", "type": "function", "function": {"name": "list_files", "arguments": '{"path":"."}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "Looks good."}}]}
+            with self.assertRaisesRegex(RuntimeError, "No workspace code file was read"):
+                run(request, list_only)
+            calls = []
+            def send(_, body):
+                calls.append(body)
+                if len(calls) == 1:
+                    self.assertIn("# Ponytail Review for JARVIS", body["messages"][0]["content"])
+                    self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"app.py"}'}}
+                    ]}}]}
+                self.assertEqual(body["messages"][-1]["content"], "def answer():\n    return 42\n")
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "app.py의 answer 함수만 확인했습니다. Not checked: tests, Git diff."}}]}
+            self.assertIn("app.py", run(request, send))
+        registry = load_registry()
+        tampered = {**registry, "ponytail-review": {**registry["ponytail-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=tampered), self.assertRaisesRegex(RuntimeError, "ponytail-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
 
     def test_frontend_design_brief_and_existing_ui_boundaries(self):
         brief = "JARVIS 앱 대화 화면 UI 디자인 방향을 제안해 줘"
