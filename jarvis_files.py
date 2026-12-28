@@ -6,6 +6,8 @@ import stat
 from pathlib import Path
 
 MAX_FILE_BYTES = 16 * 1024
+MAX_RANGE_FILE_BYTES = 256 * 1024
+MAX_RANGE_RESULT_BYTES = 8 * 1024
 MAX_ENTRIES = 100
 MAX_SEARCH_ENTRIES = 200
 MAX_SEARCH_MATCHES = 20
@@ -25,6 +27,12 @@ SEARCH_TOOL = {"type": "function", "function": {
     "parameters": {"type": "object", "properties": {
         "path": {"type": "string"}, "query": {"type": "string"}},
         "required": ["path", "query"], "additionalProperties": False},
+}}
+READ_RANGE_TOOL = {"type": "function", "function": {
+    "name": "read_file_range", "description": "Read a numbered line range from a visible UTF-8 workspace file up to 256 KiB",
+    "parameters": {"type": "object", "properties": {
+        "path": {"type": "string"}, "start_line": {"type": "integer"}, "max_lines": {"type": "integer"}},
+        "required": ["path", "start_line", "max_lines"], "additionalProperties": False},
 }}
 EDIT_TOOL = {"type": "function", "function": {
     "name": "replace_in_file",
@@ -122,6 +130,48 @@ def execute_tool(workspace: Path, call: dict) -> str:
         if len(content) > MAX_FILE_BYTES:
             raise ValueError("File is too large")
         return content.decode("utf-8")
+    finally:
+        os.close(fd)
+
+
+def execute_read_range_tool(workspace: Path, call: dict) -> str:
+    function = call.get("function")
+    if call.get("type") != "function" or not isinstance(function, dict) or function.get("name") != "read_file_range":
+        raise ValueError("Unknown range tool")
+    try:
+        args = json.loads(function["arguments"])
+    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid range arguments") from exc
+    if (not isinstance(args, dict) or set(args) != {"path", "start_line", "max_lines"}
+            or type(args["start_line"]) is not int or type(args["max_lines"]) is not int
+            or args["start_line"] < 1 or not 1 <= args["max_lines"] <= 100):
+        raise ValueError("Range requires path, a positive start line, and 1-100 lines")
+    parts = parts_for(args["path"])
+    if not parts:
+        raise ValueError("A file path is required")
+    fd = open_workspace_path(workspace, parts, directory=False)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_RANGE_FILE_BYTES:
+            raise ValueError("File must be a regular UTF-8 file of at most 256 KiB")
+        data = os.read(fd, MAX_RANGE_FILE_BYTES + 1)
+        if len(data) > MAX_RANGE_FILE_BYTES:
+            raise ValueError("File is too large")
+        lines = data.decode("utf-8").splitlines(keepends=True)
+        start = args["start_line"]
+        if start > len(lines):
+            raise ValueError("Start line is beyond the end of the file")
+        selected = []
+        for line in lines[start - 1:start - 1 + args["max_lines"]]:
+            if len(("".join(selected) + line).encode("utf-8")) > MAX_RANGE_RESULT_BYTES:
+                if not selected:
+                    raise ValueError("A single line exceeds the range result limit")
+                break
+            selected.append(line)
+        end = start + len(selected) - 1
+        return json.dumps({"path": args["path"], "start_line": start, "end_line": end,
+                           "total_lines": len(lines), "text": "".join(selected),
+                           "truncated": end < len(lines)}, ensure_ascii=False)
     finally:
         os.close(fd)
 
