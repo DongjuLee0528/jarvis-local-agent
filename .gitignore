@@ -34,3 +34,5 @@ __pycache__/
 /.agent-notes/
 /skills/private/
 /skills/quarantine/
+/skills/third_party/source_snapshots/
+/test/
