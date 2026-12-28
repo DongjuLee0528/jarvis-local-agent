@@ -1,0 +1,455 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/agent-security-audit/SKILL.md",
+      "sha256": "634c3f23c2bcbc95c2f7fa661215fd028c29712b5fa467fa38f72ebbe5247acb",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/agentic-ai-risk-assess/SKILL.md",
+      "sha256": "35e9f083430ceb5215fb57f4df30a27ff199956d0ba205388185676f83a40d7b",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/ai-security-verification/SKILL.md",
+      "sha256": "d7729421adecbedf32626e1ae6f2f8d5d118ccc224fd7cb7172cbef91fae505d",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/llm-risk-assess/SKILL.md",
+      "sha256": "7f9678c22fe8a1e490bf606c8fe3c7de46a18258cf727c55f4e792f69af2b0e1",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/mcp-server-review/SKILL.md",
+      "sha256": "2ec817b977600cfc242a1d4bc8ec7666ddbf442ff3d8ec0b2b350fa1d481084f",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/multi-agentic-threat-model/SKILL.md",
+      "sha256": "97704a49ff5b73260a64c7b1556ef204d674c4c1071eb2879c5036e4cf0b397b",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/prompt-injection-test/SKILL.md",
+      "sha256": "d559ae59a7cbb33d487d19605145d3a3393274035bf1e3bd8c7547f212a2aa70",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/api-security-review/SKILL.md",
+      "sha256": "b1359b568cfaf72a322a8445c7b8ef6c3123df53bc3ee22dad5ae93658afc00b",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/code-review-security/SKILL.md",
+      "sha256": "a95dbecda4100e39b81fd7480fd76c228149b786ea5e66888044e9addf4abdd3",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/iac-security-review/SKILL.md",
+      "sha256": "996dbcba7ec3612445b11499a5a092a1770afd028feb931541ad3b9db6b7abd7",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/mobile-code-review/SKILL.md",
+      "sha256": "dd58464283be64ec094b6394e8c98c6b2e4d47d83e951559bc0fc953f44695ba",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/prd-securability-enhancement/SKILL.md",
+      "sha256": "a5ad8514fd21703bff74a9506ae115efc3c62a43c40ef26f805cebf4e0f60030",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/sca-audit/SKILL.md",
+      "sha256": "afb2e55b0e9810aa4e5dbf89fcb71e2db36e830d5dc1c46627e8e32e64e7b7ff",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/secrets-scan/SKILL.md",
+      "sha256": "dcb0c8236017a2f6530dcf310a02d5a1e49025623c800cf7fc2bd07100fa707d",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/securability-engineering/SKILL.md",
+      "sha256": "594edad2abcc0d418b0b2e1a9b8fb5eec91d6332ea0c39afc3bafddc812cc2e9",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/securability-engineering-review/SKILL.md",
+      "sha256": "6dd060e1e1a38c93019fb3e33faeceaac5470c78cfc1f97e997716d1aab940ae",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/security-guidance/SKILL.md",
+      "sha256": "d19a7bd9e37a890eb166d48af73563bacdd97db28a31f919deb15a492dc1c78e",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "owasp-secure-agent-playbook",
+      "revision": "65d4efd2cd0b081d52101e9708792b944e4ddebb",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/web-security-review/SKILL.md",
+      "sha256": "8c89babe48a6bd63e77af164d60507de4497e6c1febd08100e627aa7e0f79536",
+      "license": "CC-BY-4.0",
+      "license_path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "status": "source-only"
+    },
+    {
+      "repository": "trailofbits-skills",
+      "revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/audit-context-building/skills/audit-context-building/SKILL.md",
+      "sha256": "33fa693dc6e166cfa4919e4373cb6578c009d296234c2ae7cb3cd4e79b443765",
+      "license": "CC-BY-SA-4.0",
+      "license_path": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "trailofbits-skills",
+      "revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/c-review/skills/c-review/SKILL.md",
+      "sha256": "a58ba8a68c109a915fb243dca21edb11cf0cdb69c0004500cb8571eb775de246",
+      "license": "CC-BY-SA-4.0",
+      "license_path": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "trailofbits-skills",
+      "revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/differential-review/skills/differential-review/SKILL.md",
+      "sha256": "f9af6a8193fc1a9f8ca3c54bb8d19095a5f20c9472ca6d014488bbde50b67da0",
+      "license": "CC-BY-SA-4.0",
+      "license_path": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "trailofbits-skills",
+      "revision": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
+      "sha256": "a1254b7f8d3a1731a9a7e1f9cd6c67b59cf84ed6ef7c7fb455db9a14c528ceb4",
+      "license": "CC-BY-SA-4.0",
+      "license_path": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/audio-mixing/SKILL.md",
+      "sha256": "66acde6cb9897be5e2ac83adc50239bad3bbadfba9998a7cb10ff0af140aa809",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/audiocraft-audio-generation/SKILL.md",
+      "sha256": "50c215a0ea7992a53cd9153be46dfcac8d39b9247e734220fb32f13d10298733",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/blender-video-production/SKILL.md",
+      "sha256": "fc827b27cf91e07f0ab74e2ac14054534707e0055bc9a93149b2d0e1daa4afeb",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/captions-subtitles/SKILL.md",
+      "sha256": "2a504c811bdc7277c9e686305b8bd534c0fd07e8a4e35f42bc724bbe82ae2acf",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/comfyui-ai-video/SKILL.md",
+      "sha256": "59c557d1af3695593263f888c9a87d5dd24ce6567b57eb737553287dc87842cb",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/demucs-stem-separation/SKILL.md",
+      "sha256": "2e524d35f70bf2ad04ed0eb7b44d6a486bca0b70866b321189e467fb4a0d03d7",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/desktop-video-editing/SKILL.md",
+      "sha256": "e5a0dee2139f669d051f668d790cefd30d1548f9542aa9ac99ee86da69339e6f",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/ffmpeg-essentials/SKILL.md",
+      "sha256": "87057a21ea007b579359a935efbcef10c93f700ae98e1413c1e93853a646017d",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/hyperframes-html-video/SKILL.md",
+      "sha256": "6151c693dea9609929eee1c26158c08ab4537cb8e43f02f26c8f245c2e53642a",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/manim-technical-animation/SKILL.md",
+      "sha256": "fdac24d2065f4e46bca2aafd4782337a7828c59dbce5623470b2ce49b34a7722",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/motion-canvas-video/SKILL.md",
+      "sha256": "83332ea9f156939d5f65c176ad91d2d80c75c18a0a83043a2f9dc690a5129792",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/motion-design-craft/SKILL.md",
+      "sha256": "8cb3000ae80bd42604faf68b25d7cbaab89d6286af74f0859e8a50bec5f631de",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/moviepy-python-video/SKILL.md",
+      "sha256": "ae02773797c2f0912e6d9299b97ac0e4911585055ea13f92a6e8d9ac3751160a",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/platform-export/SKILL.md",
+      "sha256": "95e6a8c2a9a012ab0d33779ad8a296aa54670fa2ab29f7779d8962bb77fa51f8",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/rembg-background-cutouts/SKILL.md",
+      "sha256": "411c284c4a6ff1b61796d3f71993adf6a64c8febacfb271219548dc060430c2b",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/remotion-programmatic-video/SKILL.md",
+      "sha256": "163298e2b53b4eae2b90059245d1e1c672c324a8f8fd12a8b559316e0b12532a",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/screen-recording-demos/SKILL.md",
+      "sha256": "af5bef7837737baeb614da4d4c8006b156f2517b029c3e62b15e18d5b4b33f11",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/threejs-video-scenes/SKILL.md",
+      "sha256": "d54be2e4205d604b06d0de08a558c684dff2f3c8a42d140f40f300b8c561b1e8",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/thumbnails/SKILL.md",
+      "sha256": "b34d2c97b76e26c725848fa1c0fa0933d1a55f1d627b5c99fc00f97da816a8ff",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/tonejs-programmatic-audio/SKILL.md",
+      "sha256": "742979272fc4605056b3805be310af8f54a14bd52fa87dfd0491fca9e70627bb",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/vertical-shorts/SKILL.md",
+      "sha256": "88ae5c254915dcc22c5d341d7b08e64046ea2f25f7ff6d2ab0ebfc0a58168996",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-editing-router/SKILL.md",
+      "sha256": "188c18bce31ab9bbd2d619cffe93fccd50db7b2893e1d3cfa2926816c866ccf7",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-footage-sourcing/SKILL.md",
+      "sha256": "5219ecb466bf27f23bfaaded3916276dae0145fe56b231bca40b5ec823e6a6ef",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-planning/SKILL.md",
+      "sha256": "6c33dcc14c278968c01a040007346e6f44edc4b61fd12f56872aac48f0b4ca0a",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-qa/SKILL.md",
+      "sha256": "7cf1825dd06897448c99baf9561f47564f0884793c9c3c8b44a5917d980a9571",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "agents-video-editing-skills",
+      "revision": "263d96de152fb725e8e01b4c7d44ee4f02a0b8a7",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/voiceover-tts/SKILL.md",
+      "sha256": "87b849fceefc2f386f398b70c12e8222e3fce3bb19a0d59a8646e5c822fd5f04",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "video-editing-skill",
+      "revision": "4512dbf5c904402354ef396b39233f12cdb8678a",
+      "path": "skills/third_party/source_snapshots/video-editing-skill/SKILL.md",
+      "sha256": "b3c66e6547e7fc44a06e474e072e249d28ef7fd91ee57e0c8577b6da4102b29d",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/video-editing-skill/LICENSE",
+      "status": "source-only"
+    },
+    {
+      "repository": "ffmpeg-skill",
+      "revision": "1613a319640d3c7795ead88772e50317bb980723",
+      "path": "skills/third_party/source_snapshots/ffmpeg-skill/SKILL.md",
+      "sha256": "695dcc491870da5c32f27b64736fed7c32385038ca1162ee0216775d51c4cd5a",
+      "license": "MIT",
+      "license_path": "skills/third_party/source_snapshots/ffmpeg-skill/LICENSE",
+      "status": "source-only"
+    }
+  ]
+}
