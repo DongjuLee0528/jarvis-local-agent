@@ -3,6 +3,7 @@ import shutil
 import stat
 import tempfile
 import zipfile
+import hashlib
 from pathlib import Path
 
 from jarvis_files import open_workspace_path, parts_for
@@ -11,7 +12,7 @@ MAX_PACKAGE_BYTES = 20 * 1024 * 1024
 MAX_UNPACKED_BYTES = 80 * 1024 * 1024
 
 
-def replace_hwpx_text(workspace: Path, source: str, output: str, old: str, new: str) -> dict:
+def replace_hwpx_text(workspace: Path, source: str, output: str, old: str, new: str, expected_sha256: str | None = None) -> dict:
     source_parts = parts_for(source)
     output_parts = parts_for(output)
     if not source_parts or len(output_parts) != 1 or not source.lower().endswith(".hwpx") or not output.lower().endswith(".hwpx"):
@@ -33,6 +34,8 @@ def replace_hwpx_text(workspace: Path, source: str, output: str, old: str, new: 
                     shutil.copyfileobj(source_file, target_file)
                 if input_copy.stat().st_size > MAX_PACKAGE_BYTES:
                     raise ValueError("Input must be a regular HWPX file of at most 20 MiB")
+                if expected_sha256 is not None and hashlib.sha256(input_copy.read_bytes()).hexdigest() != expected_sha256:
+                    raise RuntimeError("Document changed after inspection")
                 with zipfile.ZipFile(input_copy) as archive:
                     infos = archive.infolist()
                     if len(infos) > 1000 or sum(item.file_size for item in infos) > MAX_UNPACKED_BYTES:
