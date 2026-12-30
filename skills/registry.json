@@ -35,7 +35,9 @@
       "source": "skills/approved/graphify/SOURCE.md",
       "license": "licenses/ai-agent-config-LICENSE",
       "sha256": "e33cba4436b8a9415f09fbfaa7ec6544891d2ac024f92e326d4de751b02f4a2c",
-      "allowed_tools": ["graphify_query"]
+      "allowed_tools": [
+        "graphify_query"
+      ]
     },
     {
       "name": "security-review",
@@ -138,11 +140,11 @@
     },
     {
       "name": "ponytail-debt",
-      "status": "reference",
-      "path": "skills/third_party/ponytail/skills/ponytail-debt/SKILL.md",
-      "source": "skills/third_party/ponytail/SOURCE.md",
+      "status": "approved",
+      "path": "skills/approved/ponytail-debt/SKILL.md",
+      "source": "skills/approved/ponytail-debt/SOURCE.md",
       "license": "skills/third_party/ponytail/LICENSE",
-      "sha256": null,
+      "sha256": "f92c78eae171139ff78a13cd5a494c093d6ece2cdcfe046de7181894481233f6",
       "allowed_tools": []
     },
     {
@@ -156,11 +158,11 @@
     },
     {
       "name": "ponytail-help",
-      "status": "reference",
-      "path": "skills/third_party/ponytail/skills/ponytail-help/SKILL.md",
-      "source": "skills/third_party/ponytail/SOURCE.md",
+      "status": "approved",
+      "path": "skills/approved/ponytail-help/SKILL.md",
+      "source": "skills/approved/ponytail-help/SOURCE.md",
       "license": "skills/third_party/ponytail/LICENSE",
-      "sha256": null,
+      "sha256": "402fd32ff559201c09b3a72299a211d7119ba6ebab47acd0e1af875cb5377e03",
       "allowed_tools": []
     },
     {
@@ -174,12 +176,526 @@
     },
     {
       "name": "hwp-hwpx-documents",
-      "status": "proposed",
-      "path": "skills/proposed/hwp-hwpx-documents/SKILL.md",
-      "source": "skills/proposed/hwp-hwpx-documents/SOURCE.md",
+      "status": "approved",
+      "path": "skills/approved/hwp-hwpx-documents/SKILL.md",
+      "source": "skills/approved/hwp-hwpx-documents/SOURCE.md",
       "license": "LICENSE",
+      "sha256": "7f85b3f351f1ba4e91ad7aa9f9bf9b2d3dabbca69a69a166ab4a7e38383ff6ba",
+      "allowed_tools": [
+        "inspect_document",
+        "read_hwpx_outline",
+        "read_hwpx_block",
+        "replace_document_text",
+        "edit_hwpx_blocks",
+        "create_hwpx_from_markdown"
+      ]
+    },
+    {
+      "name": "agent-security-audit",
+      "status": "approved",
+      "path": "skills/approved/agent-security-audit/SKILL.md",
+      "source": "skills/approved/agent-security-audit/SOURCE.md",
+      "license": "skills/third_party/owasp-agent-security-audit/LICENSE.md",
+      "sha256": "9712b26d35c79d3e469c146dbf56f46f5b8f9c5f7a000a5d32fa54ac4a615533",
+      "allowed_tools": []
+    },
+    {
+      "name": "video-planning",
+      "status": "approved",
+      "path": "skills/approved/video-planning/SKILL.md",
+      "source": "skills/approved/video-planning/SOURCE.md",
+      "license": "skills/third_party/video-planning/LICENSE",
+      "sha256": "69c4c0ddbed1c86e46127bb1c121f147cc121e4c8e654f85f93f08664b55dbdf",
+      "allowed_tools": []
+    },
+    {
+      "name": "trailofbits-audit-context",
+      "status": "reference",
+      "path": "skills/third_party/trailofbits-audit-context/SKILL.md",
+      "source": "skills/third_party/trailofbits-audit-context/SOURCE.md",
+      "license": "skills/third_party/trailofbits-audit-context/LICENSE",
       "sha256": null,
       "allowed_tools": []
+    },
+    {
+      "name": "video-editing-skill",
+      "status": "reference",
+      "path": "skills/third_party/video-editing-skill/SKILL.md",
+      "source": "skills/third_party/video-editing-skill/SOURCE.md",
+      "license": "skills/third_party/video-editing-skill/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "ffmpeg-skill",
+      "status": "reference",
+      "path": "skills/third_party/ffmpeg-skill/SKILL.md",
+      "source": "skills/third_party/ffmpeg-skill/SOURCE.md",
+      "license": "skills/third_party/ffmpeg-skill/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-agentic-ai-risk-assess",
+      "status": "approved",
+      "path": "skills/approved/owasp-agentic-ai-risk-assess/SKILL.md",
+      "source": "skills/approved/owasp-agentic-ai-risk-assess/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "6f7c0a775be27ed96293c1fddbd3f771d4c128ddf62bc5dde09d999a20434e8d",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-ai-security-verification",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/ai-security-verification/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-llm-risk-assess",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/llm-risk-assess/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-mcp-server-review",
+      "status": "approved",
+      "path": "skills/approved/owasp-mcp-server-review/SKILL.md",
+      "source": "skills/approved/owasp-mcp-server-review/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "f2cc0c7f35281b2b6e0c24df23f9cd4d228a0779392bdcfd7dfa90fad3f82cff",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-multi-agentic-threat-model",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/multi-agentic-threat-model/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-prompt-injection-test",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/ai-security-skills/skills/prompt-injection-test/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-api-security-review",
+      "status": "approved",
+      "path": "skills/approved/owasp-api-security-review/SKILL.md",
+      "source": "skills/approved/owasp-api-security-review/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "b4a45f469bb4e6f134ac08ac2483e0702c500037496355b62693e1b373148293",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-code-review-security",
+      "status": "approved",
+      "path": "skills/approved/owasp-code-review-security/SKILL.md",
+      "source": "skills/approved/owasp-code-review-security/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "42ddb9ca35f1a8831196ef8939d8f1bbddabac33f20f4f4ff98c4abfe167f742",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-iac-security-review",
+      "status": "approved",
+      "path": "skills/approved/owasp-iac-security-review/SKILL.md",
+      "source": "skills/approved/owasp-iac-security-review/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "5b86d62cdd9495f3967ea3e092de6e5f5cd47c34a6003f487907f50095869c34",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-mobile-code-review",
+      "status": "approved",
+      "path": "skills/approved/owasp-mobile-code-review/SKILL.md",
+      "source": "skills/approved/owasp-mobile-code-review/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "2d19dec376aecf551ebbb1a408c8527053ef715b5b9c5135b31007199da79670",
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-prd-securability-enhancement",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/prd-securability-enhancement/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-sca-audit",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/sca-audit/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-secrets-scan",
+      "status": "approved",
+      "path": "skills/approved/owasp-secrets-scan/SKILL.md",
+      "source": "skills/approved/owasp-secrets-scan/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "4f971e6c7b97eb306c049189aa90b53bde1925822ec9f1038fcc9044e1f85d88",
+      "allowed_tools": [
+        "scan_file_secrets"
+      ]
+    },
+    {
+      "name": "owasp-securability-engineering",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/securability-engineering/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-securability-engineering-review",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/securability-engineering-review/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-security-guidance",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/plugins/code-security-skills/skills/security-guidance/SKILL.md",
+      "source": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/owasp-secure-agent-playbook/LICENSE.md",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "owasp-web-security-review",
+      "status": "approved",
+      "path": "skills/approved/owasp-web-security-review/SKILL.md",
+      "source": "skills/approved/owasp-web-security-review/SOURCE.md",
+      "license": "licenses/owasp-secure-agent-playbook-LICENSE.md",
+      "sha256": "9e1a26b0d13dca81ae15f8e5f34d56ac09f465d46ade6f4daa603b224329439e",
+      "allowed_tools": []
+    },
+    {
+      "name": "trailofbits-c-review",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/c-review/skills/c-review/SKILL.md",
+      "source": "skills/third_party/source_snapshots/trailofbits-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "trailofbits-differential-review",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/differential-review/skills/differential-review/SKILL.md",
+      "source": "skills/third_party/source_snapshots/trailofbits-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "trailofbits-supply-chain-risk-auditor",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/trailofbits-skills/plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
+      "source": "skills/third_party/source_snapshots/trailofbits-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/trailofbits-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-audio-mixing",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/audio-mixing/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-audiocraft-audio-generation",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/audiocraft-audio-generation/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-blender-video-production",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/blender-video-production/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-captions-subtitles",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/captions-subtitles/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-comfyui-ai-video",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/comfyui-ai-video/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-demucs-stem-separation",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/demucs-stem-separation/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-desktop-video-editing",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/desktop-video-editing/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-ffmpeg-essentials",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/ffmpeg-essentials/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-hyperframes-html-video",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/hyperframes-html-video/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-manim-technical-animation",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/manim-technical-animation/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-motion-canvas-video",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/motion-canvas-video/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-motion-design-craft",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/motion-design-craft/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-moviepy-python-video",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/moviepy-python-video/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-platform-export",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/platform-export/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-rembg-background-cutouts",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/rembg-background-cutouts/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-remotion-programmatic-video",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/remotion-programmatic-video/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-screen-recording-demos",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/screen-recording-demos/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-threejs-video-scenes",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/threejs-video-scenes/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-thumbnails",
+      "status": "approved",
+      "path": "skills/approved/agents-video-thumbnails/SKILL.md",
+      "source": "skills/approved/agents-video-thumbnails/SOURCE.md",
+      "license": "licenses/agents-video-editing-skills-LICENSE",
+      "sha256": "27555214394ac18c4def8e7481b051a5363423970ea43ef4035e9090117a92ef",
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-tonejs-programmatic-audio",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/tonejs-programmatic-audio/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-vertical-shorts",
+      "status": "approved",
+      "path": "skills/approved/agents-video-vertical-shorts/SKILL.md",
+      "source": "skills/approved/agents-video-vertical-shorts/SOURCE.md",
+      "license": "licenses/agents-video-editing-skills-LICENSE",
+      "sha256": "9dda28ad5a43cbb7a9ffcef3ef5c93d2489c5e2d15fb31f27da1dd725a399944",
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-video-editing-router",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-editing-router/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-video-footage-sourcing",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-footage-sourcing/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-video-qa",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/video-qa/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "agents-video-voiceover-tts",
+      "status": "reference",
+      "path": "skills/third_party/source_snapshots/agents-video-editing-skills/skills/voiceover-tts/SKILL.md",
+      "source": "skills/third_party/source_snapshots/agents-video-editing-skills/SOURCE.md",
+      "license": "skills/third_party/source_snapshots/agents-video-editing-skills/LICENSE",
+      "sha256": null,
+      "allowed_tools": []
+    },
+    {
+      "name": "motion-design-craft",
+      "status": "approved",
+      "path": "skills/approved/motion-design-craft/SKILL.md",
+      "source": "skills/approved/motion-design-craft/SOURCE.md",
+      "license": "licenses/agents-video-editing-skills-LICENSE",
+      "sha256": "0063dd90a22154e7384854c912d7b962d13a6222542cdd0c91cf83ab0f306e1b",
+      "allowed_tools": []
+    },
+    {
+      "name": "ffmpeg-essentials",
+      "status": "approved",
+      "path": "skills/approved/ffmpeg-essentials/SKILL.md",
+      "source": "skills/approved/ffmpeg-essentials/SOURCE.md",
+      "license": "licenses/agents-video-editing-skills-LICENSE",
+      "sha256": "56975c4074bcec5179721e3e01ccd548c8c477fe9f3ffda28b5eff629d347ee1",
+      "allowed_tools": [
+        "probe_media",
+        "transform_media"
+      ]
+    },
+    {
+      "name": "pdf-documents",
+      "status": "approved",
+      "path": "skills/approved/pdf-documents/SKILL.md",
+      "source": "skills/approved/pdf-documents/SOURCE.md",
+      "license": "LICENSE",
+      "sha256": "461fc417befb8a22e119735e23c59b5adb5e75ddc58abf975399b29d5087cea6",
+      "allowed_tools": [
+        "inspect_pdf"
+      ]
+    },
+    {
+      "name": "office-documents",
+      "status": "approved",
+      "path": "skills/approved/office-documents/SKILL.md",
+      "source": "skills/approved/office-documents/SOURCE.md",
+      "license": "LICENSE",
+      "sha256": "a578904db2b8ccb301b01fe39d40c3df7766f751a99f94583a4f974b6020a1a1",
+      "allowed_tools": [
+        "inspect_office_document",
+        "replace_office_text"
+      ]
+    },
+    {
+      "name": "external-skill-scan",
+      "status": "approved",
+      "path": "skills/approved/external-skill-scan/SKILL.md",
+      "source": "skills/approved/external-skill-scan/SOURCE.md",
+      "license": "LICENSE",
+      "sha256": "1f6925ab49f653146708ad81e66b79af5343c0cc7f20ee3534caf0faa657cb7c",
+      "allowed_tools": [
+        "scan_external_skill"
+      ]
     }
   ]
 }
