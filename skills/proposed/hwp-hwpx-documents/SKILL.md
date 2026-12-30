@@ -7,7 +7,7 @@ description: Read and edit Korean HWPX or HWP documents while preserving the ori
 
 ## Activation gate
 
-This is a proposed skill, not an active JARVIS skill. The user installed the reviewed library and a restricted HWPX helper exists, but the helper is not exposed to the model. Do not claim that JARVIS can edit HWP or HWPX until the host tool and format-specific checks are complete. Skill text alone grants no file permissions.
+This file is the historical proposal. The bounded active adaptation is at `skills/approved/hwp-hwpx-documents/SKILL.md`. Its host route inspects approved workspace documents and permits one exact replacement in a new file after user approval. HWP changes must keep the same UTF-16 length. Saved text is reopened and compared, but visual fidelity is not verified. Skill text alone grants no file permissions.
 
 The initial library candidate is `jakal-hwpx==1.0` (MIT, Python 3.11+), by Ahnd6474. Its documented APIs cover HWPX and HWP reading, editing, and saving. Treat those claims as library capabilities to verify on actual files, not as proof of format fidelity. HWPX is the first activation target; enable binary HWP only after separate tests with representative documents. See [provenance](SOURCE.md), the [local license](../../../licenses/jakal-hwpx-LICENSE), and the [distribution notices](../../../licenses/jakal-hwpx-THIRD_PARTY_NOTICES.md).
 
