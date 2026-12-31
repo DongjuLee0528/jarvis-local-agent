@@ -7,4 +7,4 @@
 - Library license: MIT; the unchanged license from the locally installed `jakal_hwpx-1.0.dist-info` is preserved at `licenses/jakal-hwpx-LICENSE`.
 - Library notices: the installed distribution's notices are preserved at `licenses/jakal-hwpx-THIRD_PARTY_NOTICES.md`.
 - Redistribution status: JARVIS does not vendor the library or its sample documents. The user installed the package in the Git-ignored `.venv/`.
-- Runtime status: a restricted HWPX helper is implemented but not exposed to JARVIS; the proposed skill is inactive pending tests and a representative document check.
+- Runtime status: this proposal is archived as a reference. The bounded, approved adaptation and its current status are recorded in `skills/approved/hwp-hwpx-documents/`.
