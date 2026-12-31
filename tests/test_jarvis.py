@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
-from jarvis import output_limits, run, selected_skill, selected_review_skill
-from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_search_tool, execute_tool
+from jarvis import output_limits, review_evidence_report, run, selected_skill, selected_review_skill
+from jarvis_files import execute_create_tool, execute_directory_tool, execute_edit_tool, execute_read_range_tool, execute_search_tool, execute_tool
 from jarvis_graphify import execute_graphify_query, graph_available
 from jarvis_registry import REGISTRY_PATH, load_approved_skill, load_registry
 from jarvis_tests import copy_test_workspace, execute_python_tests, run_sandboxed_unittest
@@ -320,8 +320,8 @@ class JarvisTest(unittest.TestCase):
     def test_registry_blocks_inactive_or_unauthorized_skills(self):
         registry = load_registry()
         self.assertEqual({name for name, entry in registry.items() if entry["status"] == "approved"},
-                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review", "frontend-design", "ponytail-review"})
-        for name in ("claudex-loop", "hwp-hwpx-documents"):
+                         {"ponytail", "api-contract-review", "software-debugging", "graphify", "security-review", "unslop", "hardware-control-review", "hardware-debugging", "embedded-security-review", "ml-data-model-review", "frontend-design", "ponytail-review", "ponytail-help", "ponytail-debt", "hwp-hwpx-documents", "agent-security-audit", "video-planning", "motion-design-craft", "ffmpeg-essentials", "pdf-documents", "office-documents", "owasp-secrets-scan", "external-skill-scan", "owasp-mcp-server-review", "owasp-agentic-ai-risk-assess", "owasp-code-review-security", "owasp-iac-security-review", "agents-video-thumbnails", "agents-video-vertical-shorts", "owasp-web-security-review", "owasp-api-security-review", "owasp-mobile-code-review"})
+        for name in ("claudex-loop", "ponytail-gain"):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, "not approved"):
                 load_approved_skill(registry, name)
         graphify = {**registry["graphify"], "allowed_tools": ["graphify_query", "run_shell"]}
@@ -330,6 +330,201 @@ class JarvisTest(unittest.TestCase):
         quarantined = {**registry["graphify"], "path": "skills/quarantine/source-ai-agent-config/skills/graphify/SKILL.md"}
         with self.assertRaisesRegex(RuntimeError, "outside approved directories"):
             load_approved_skill({**registry, "graphify": quarantined}, "graphify")
+
+    def test_external_skill_routes_are_bounded(self):
+        self.assertEqual(selected_review_skill("에이전트 권한 보안 점검해 줘"), "agent-security-audit")
+        self.assertEqual(selected_review_skill("MCP 서버 보안 검토해 줘"), "agent-security-audit")
+        self.assertEqual(selected_review_skill("에이전트 보안 설정을 수정해 줘"), "none")
+        self.assertEqual(selected_review_skill("제품 소개 영상 기획해 줘"), "video-planning")
+        self.assertEqual(selected_skill("제품 소개 영상 기획해 줘"), "none")
+        self.assertEqual(selected_review_skill("영상을 편집해 줘"), "none")
+        registry = load_registry()
+        for name in ("agent-security-audit", "video-planning"):
+            self.assertTrue(load_approved_skill(registry, name))
+            altered = {**registry, name: {**registry[name], "allowed_tools": ["run_shell"]}}
+            with self.assertRaisesRegex(RuntimeError, "tool grant mismatch"):
+                load_approved_skill(altered, name)
+        for name in ("trailofbits-audit-context", "video-editing-skill", "ffmpeg-skill"):
+            with self.assertRaisesRegex(RuntimeError, "not approved"):
+                load_approved_skill(registry, name)
+
+    def test_external_specialists_load_only_with_matching_review(self):
+        registry = load_registry()
+        for name in ("owasp-web-security-review", "owasp-api-security-review", "owasp-mobile-code-review", "motion-design-craft"):
+            self.assertTrue(load_approved_skill(registry, name))
+            changed = {**registry, name: {**registry[name], "allowed_tools": ["run_shell"]}}
+            with self.assertRaisesRegex(RuntimeError, "tool grant mismatch"):
+                load_approved_skill(changed, name)
+
+        def check(request, expected, absent=()):
+            def send(_, body):
+                system = body["messages"][0]["content"]
+                for phrase in expected:
+                    self.assertIn(phrase, system)
+                for phrase in absent:
+                    self.assertNotIn(phrase, system)
+                self.assertNotIn("run_shell", [tool["function"]["name"] for tool in body["tools"]])
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "제안입니다."}}]}
+            return run(request, send)
+
+        self.assertEqual(selected_review_skill("모션 디자인 타이밍을 제안해 줘"), "motion-design-craft")
+        self.assertEqual(selected_skill("모션 디자인 타이밍을 제안해 줘"), "none")
+        self.assertEqual(check("모션 디자인 타이밍을 제안해 줘", ("# Motion Design Craft for JARVIS",)), "제안입니다.")
+        self.assertEqual(check("제품 영상 기획과 모션 디자인 제안해 줘", ("# Video Planning for JARVIS", "# Motion Design Craft for JARVIS")), "제안입니다.")
+
+        request = "작업 폴더의 Spring API 웹 보안 검토해 줘"
+        self.assertEqual(selected_review_skill(request), "security-review")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "api.py").write_text("def get_item():\n    return 1\n", encoding="utf-8")
+            turns = []
+            def send(_, body):
+                turns.append(body)
+                system = body["messages"][0]["content"]
+                self.assertIn("# Security Review", system)
+                self.assertIn("# Web Security Evidence for JARVIS", system)
+                self.assertIn("# API Security Evidence for JARVIS", system)
+                self.assertNotIn("# Mobile Code Security Evidence for JARVIS", system)
+                if len(turns) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"api.py"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": '{"evidence":[{"path":"api.py","quote":"return 1"}]}'}}]}
+            self.assertIn("return 1", run(request, send))
+
+        altered = {**registry, "owasp-web-security-review": {**registry["owasp-web-security-review"], "sha256": "0" * 64}}
+        with patch("jarvis.load_registry", return_value=altered), self.assertRaisesRegex(RuntimeError, "owasp-web-security-review skill verification failed"):
+            run(request, lambda *_: self.fail("Model must not be called"))
+
+    def test_additional_security_specialists_follow_matching_review(self):
+        cases = (
+            ("작업 폴더의 MCP 서버 보안 검토", "agent-security-audit", "owasp-mcp-server-review", "# MCP Server Security Evidence for JARVIS"),
+            ("작업 폴더의 자율 에이전트 보안 검토", "agent-security-audit", "owasp-agentic-ai-risk-assess", "# Agentic AI Risk Evidence for JARVIS"),
+            ("작업 폴더의 코드 보안 검토", "security-review", "owasp-code-review-security", "# Security Code Review Evidence for JARVIS"),
+            ("작업 폴더의 Terraform 보안 검토", "security-review", "owasp-iac-security-review", "# IaC Security Evidence for JARVIS"),
+        )
+        registry = load_registry()
+        for request, route, specialist, heading in cases:
+            with self.subTest(request=request), tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+                self.assertEqual(selected_review_skill(request), route)
+                self.assertIn(heading, load_approved_skill(registry, specialist))
+                base = Path(root)
+                (base / "AGENTS.md").write_text("Follow the request.", encoding="utf-8")
+                workspace = base / "workspace"
+                workspace.mkdir()
+                (workspace / "config.txt").write_text("allow: read only\n", encoding="utf-8")
+                calls = []
+
+                def send(_, body):
+                    calls.append(body)
+                    self.assertIn(heading, body["messages"][0]["content"])
+                    if len(calls) == 1:
+                        return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                            {"id": "read", "type": "function", "function": {"name": "read_file",
+                             "arguments": '{"path":"config.txt"}'}}
+                        ]}}]}
+                    return {"choices": [{"finish_reason": "stop", "message": {"content":
+                            '{"evidence":[{"path":"config.txt","quote":"allow: read only"}]}'}}]}
+
+                self.assertIn("allow: read only", run(request, send))
+
+    def test_agent_audit_requires_read_evidence(self):
+        request = "작업 폴더의 에이전트 권한 보안을 점검해 줘"
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "agent.txt").write_text("tool_grant: read_file only\n", encoding="utf-8")
+            calls = []
+            def send(_, body):
+                calls.append(body)
+                self.assertIn("# Agent Security Audit for JARVIS", body["messages"][0]["content"])
+                self.assertEqual([tool["function"]["name"] for tool in body["tools"]], ["list_files", "read_file"])
+                if len(calls) == 1:
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "read", "type": "function", "function": {"name": "read_file", "arguments": '{"path":"agent.txt"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": json.dumps({
+                    "evidence": [{"path": "agent.txt", "quote": "tool_grant: read_file only"}],
+                })}}]}
+            result = run(request, send)
+            self.assertIn("agent.txt", result)
+            self.assertIn("안전성 판정 전", result)
+        fenced = '```json\n{"evidence":[{"path":"agent.txt","quote":"tool_grant"}]}\n```'
+        self.assertIn("tool_grant", review_evidence_report(fenced, {"agent.txt": "tool_grant: read_file only"}, "agent-security-audit"))
+        with self.assertRaisesRegex(RuntimeError, "invalid evidence report"):
+            review_evidence_report('```json\n{"evidence":[]}\n``` trailing', {"agent.txt": "tool_grant"}, "agent-security-audit")
+
+    def test_video_plan_uses_brief_without_media_tools(self):
+        request = "물병 소개 영상 기획해 줘"
+        def send(_, body):
+            self.assertIn("# Video Planning for JARVIS", body["messages"][0]["content"])
+            self.assertNotIn("run_shell", [tool["function"]["name"] for tool in body["tools"]])
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "30초 영상 기획안"}}]}
+        self.assertEqual(run(request, send), "30초 영상 기획안")
+
+    def test_ponytail_help_and_debt_routes(self):
+        help_request = "포니테일 도움말 알려줘"
+        self.assertEqual(selected_review_skill(help_request), "ponytail-help")
+        def help_send(_, body):
+            self.assertIn("# Ponytail Help for JARVIS", body["messages"][0]["content"])
+            return {"choices": [{"finish_reason": "stop", "message": {"content": "Ponytail Review는 작업 폴더 파일을 검토합니다."}}]}
+        self.assertIn("Ponytail Review", run(help_request, help_send))
+        debt_request = "작업 폴더의 포니테일 부채 목록 찾아줘"
+        self.assertEqual(selected_review_skill(debt_request), "ponytail-debt")
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "app.py").write_text("# shortcut: 100 items, replace when larger\n", encoding="utf-8")
+            calls = []
+            def debt_send(_, body):
+                calls.append(body)
+                if len(calls) == 1:
+                    self.assertIn("search_files", [tool["function"]["name"] for tool in body["tools"]])
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "search", "type": "function", "function": {"name": "search_files", "arguments": '{"path":".","query":"shortcut:"}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "app.py:1에 shortcut 표시가 있습니다."}}]}
+            self.assertIn("app.py", run(debt_request, debt_send))
+
+    def test_large_file_range_is_bounded_and_opt_in(self):
+        with tempfile.TemporaryDirectory() as root:
+            workspace = Path(root)
+            (workspace / "big.py").write_text("".join(f"line {i}\n" for i in range(4000)), encoding="utf-8")
+            call = {"type": "function", "function": {"name": "read_file_range", "arguments": '{"path":"big.py","start_line":25,"max_lines":3}'}}
+            result = json.loads(execute_read_range_tool(workspace, call))
+            self.assertEqual((result["start_line"], result["end_line"], result["total_lines"]), (25, 27, 4000))
+            self.assertEqual(result["text"], "line 24\nline 25\nline 26\n")
+            self.assertTrue(result["truncated"])
+            (workspace / "link.py").symlink_to(workspace / "big.py")
+            for arguments in ('{"path":"link.py","start_line":1,"max_lines":2}',
+                              '{"path":"big.py","start_line":0,"max_lines":2}',
+                              '{"path":"big.py","start_line":1,"max_lines":101}'):
+                with self.subTest(arguments=arguments), self.assertRaises((ValueError, OSError)):
+                    execute_read_range_tool(workspace, {"type": "function", "function": {"name": "read_file_range", "arguments": arguments}})
+        request = "작업 폴더의 큰 파일 big.py에서 25-27줄 읽어 줘"
+        with tempfile.TemporaryDirectory() as root, patch("jarvis.ROOT", Path(root)):
+            base = Path(root)
+            (base / "AGENTS.md").write_text("Follow the request.", encoding="utf-8")
+            workspace = base / "workspace"
+            workspace.mkdir()
+            (workspace / "big.py").write_text("".join(f"line {i}\n" for i in range(4000)), encoding="utf-8")
+            calls = []
+            def send(_, body):
+                calls.append(body)
+                if len(calls) == 1:
+                    self.assertIn("read_file_range", [tool["function"]["name"] for tool in body["tools"]])
+                    return {"choices": [{"finish_reason": "tool_calls", "message": {"content": "", "tool_calls": [
+                        {"id": "range", "type": "function", "function": {"name": "read_file_range", "arguments": '{"path":"big.py","start_line":25,"max_lines":3}'}}
+                    ]}}]}
+                return {"choices": [{"finish_reason": "stop", "message": {"content": "big.py 25-27줄을 확인했습니다."}}]}
+            self.assertIn("25-27", run(request, send))
 
     def test_ponytail_review_reads_named_workspace_code_only(self):
         request = "포니테일 리뷰로 작업 폴더의 app.py 코드를 검토해 줘"
